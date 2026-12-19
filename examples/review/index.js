@@ -1,0 +1,165 @@
+import {original,patches,review,reviewComment} from './cases.mjs'
+
+const basename='src/replay/frameAt.js'
+const lines=fn=>String(fn).split('\n')
+
+// Exercise every millisecond on a short trace. Each bar in the timeline
+// compares a real call to the proposed function with the original behavior.
+function sweep(fn,duplicate) {
+  const times=[0,40,80,duplicate?80:100,120]
+  const points=Array.from({length:225},(_,i)=>{
+    const ms=i-12
+    return {ms,expected:original(times,ms),actual:fn(times,ms)}
+  })
+  return {times,points}
+}
+function save(patch,times){
+  const program=`// Local replay regression. Run with Node 20 or later.
+import assert from 'node:assert/strict'
+const original = ${original}
+const candidate = ${patch.fn}
+const times = ${JSON.stringify(times)}
+for (const trace of [times, [], [10], [0, 40, 80, 80, 120]]) {
+  for (let t = -12; t <= 212; t++) {
+    assert.equal(candidate(trace,t), original(trace,t), JSON.stringify({trace,t}))
+  }
+}
+console.log('900 comparisons passed')
+`
+  const link=document.createElement('a')
+  link.download='seek-'+patch.id+'.mjs'
+  link.href=URL.createObjectURL(new Blob([program],{type:'text/javascript'}))
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+}
+
+export function mount(root,host) {
+  const css=new URL('./style.css',import.meta.url)
+  const el=document.createElement('div')
+  el.className='cr'
+  el.innerHTML=`<link rel="stylesheet" href="${css}">
+  <div class="cr-wrap">
+    <div class="cr-heading"><div><small>arena / replay-viewer　 ·　 Sample pull request</small>
+      <h2>Speed up replay seeking <span>#184</span></h2></div>
+      <button data-target="cr-export">Download repro ↓</button>
+    </div>
+    <div class="cr-toolbar"><div class="cr-patches" role="group" aria-label="Revision"></div>
+      <button class="cr-run">↻ Review</button>
+    </div>
+    <div class="cr-layout">
+      <section class="cr-source">
+        <div class="cr-section"><b>${basename}</b><button class="cr-base" aria-expanded="false"></button></div>
+        <div class="cr-scroll"><div class="cr-code cr-before" hidden></div><div class="cr-code cr-after" data-target="cr-code"></div></div>
+        <div class="cr-thread" data-target="cr-note">
+          <div class="cr-line"><b>Claude</b><small></small><strong></strong></div>
+          <p></p><code></code>
+        </div>
+      </section>
+      <div class="cr-side">
+        <section><div class="cr-section"><b>Regression suite</b><output data-target="cr-total"></output></div>
+        <div class="cr-tests"></div></section>
+        <section class="cr-probe" data-target="cr-probe">
+          <div class="cr-section"><b>Seek probe</b><label><input type="checkbox" checked> Duplicate frame</label></div>
+          <div class="cr-meter">
+            <code class="cr-input"></code>
+            <div class="cr-track"></div>
+            <input type="range" min="-12" max="212" value="80" aria-label="Seek time in milliseconds">
+            <div class="cr-nums"></div><small class="cr-count"></small>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>`
+  root.replaceChildren(el)
+  const $=s=>el.querySelector(s)
+  let patch=patches[0],results,trace,index
+  function source(block,fn,sign){
+    block.replaceChildren(...lines(fn).map((value,i)=>{
+      const row=document.createElement('div')
+      const label=document.createElement('span')
+      label.textContent=String(i+1).padStart(2)+'  '+sign+' '
+      row.append(label,value)
+      if(sign==='+')row.dataset.target='cr-line-'+(i+1)
+      return row
+    }))
+  }
+  source($('.cr-before'),original,'−')
+  const base=$('.cr-base')
+  const showBase=on=>{
+    base.setAttribute('aria-expanded',String(on))
+    base.textContent=(on?'Hide':'Show')+' original　−'+lines(original).length+'　+'+lines(patch.fn).length
+    $('.cr-before').hidden=!on
+  }
+  base.onclick=()=>showBase($('.cr-before').hidden)
+  const seek=$('input[type=range]'),duplicate=$('input[type=checkbox]')
+  function probe(){
+    const p=trace.points[seek.valueAsNumber+12]
+    $('.cr-input').textContent='frameAt(['+trace.times.join(', ')+'], '+p.ms+')'
+    $('.cr-nums').textContent=p.ms+' ms　 Base '+p.expected+'　 PR '+p.actual
+    $('.cr-nums').dataset.pass=String(p.expected===p.actual)
+  }
+  function measure(){
+    trace=sweep(patch.fn,duplicate.checked)
+    let misses=0
+    $('.cr-track').replaceChildren(...trace.points.map(p=>{
+      const bar=document.createElement('i')
+      if(p.actual!==p.expected){bar.className='cr-miss';misses++}
+      return bar
+    }))
+    $('.cr-count').textContent=misses+' mismatches across 225 seeks · −1 means no frame'
+    probe()
+  }
+  seek.oninput=probe
+  duplicate.onchange=measure
+  function select(i){
+    index=i
+    const result=results[i]
+    for(const [j,row] of [...$('.cr-tests').children].entries())
+      row.setAttribute('aria-pressed',String(i===j))
+    for(const [n,line] of [...$('.cr-after').children].entries())
+      line.classList.toggle('cr-active',n+1===result.line)
+    const note=$('.cr-thread')
+    note.dataset.pass=String(result.pass)
+    note.querySelector('small').textContent=basename+' · L'+result.line
+    note.querySelector('strong').textContent=result.pass?'Passed':'Changes requested'
+    note.querySelector('p').textContent=!result.pass&&result.name==='Same timestamp'?reviewComment:result.detail
+    note.querySelector('code').textContent=result.input+' → '+result.actual+'　 expected '+result.expected
+  }
+  function render(){
+    results=review(patch.id)
+    const failed=results.filter(r=>!r.pass)
+    el.dataset.pass=String(!failed.length)
+    const count=$('[data-target=cr-total]')
+    count.textContent=results.length-failed.length+' / '+results.length+' passing'
+    for(const b of $('.cr-patches').children)b.setAttribute('aria-pressed',String(b.dataset.id===patch.id))
+    source($('.cr-after'),patch.fn,'+')
+    showBase(!$('.cr-before').hidden)
+    $('.cr-tests').replaceChildren(...results.map((r,i)=>{
+      const b=document.createElement('button')
+      b.dataset.target='cr-case-'+i
+      b.dataset.pass=String(r.pass)
+      b.textContent=(r.pass?'✓  ':'×  ')+r.name
+      b.onclick=()=>{host.revise();select(i)}
+      return b
+    }))
+    select(Math.max(0,results.findIndex(r=>!r.pass)))
+    measure()
+    const focus=results[index]
+    host.sequence([
+      [{actor:'claude',verb:'mark',to:'cr-line-'+focus.line,detail:'Reviewed '+basename+' L'+focus.line},
+       {actor:'gpt',verb:'fan',to:'cr-total',targets:results.map((_,i)=>'cr-case-'+i),detail:count.textContent},
+       {actor:'kimi',verb:'check',to:'cr-probe',detail:$('.cr-count').textContent}],
+      {actor:'qwen',verb:'carry',from:'cr-case-'+index,to:'cr-note',value:focus.name,detail:focus.detail},
+      {actor:'claude',verb:'check',to:'cr-note',detail:failed.length?failed.length+' changes to check.':'Regression suite passed.'}
+    ])
+  }
+  for(const item of patches){
+    const b=document.createElement('button')
+    b.dataset.id=item.id;b.textContent=item.label
+    b.onclick=()=>{host.revise();patch=item;render()}
+    $('.cr-patches').append(b)
+  }
+  $('.cr-run').onclick=()=>{host.revise();render()}
+  $('[data-target=cr-export]').onclick=()=>save(patch,trace.times)
+  return {start:render,snapshot:()=>({revision:patch.id,results}),destroy:()=>el.remove()}
+}
