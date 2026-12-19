@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { original, patches, review } from '../examples/review/cases.mjs';
+import { original, patches, review, probe } from '../examples/review/cases.mjs';
 
 test('the original picks the last eligible index and preserves the empty state', () => {
   assert.equal(original([], 0), -1);
@@ -45,3 +45,13 @@ test('fixed search matches a linear scan across repeated timestamps and gaps', (
   }
   check([]);
 });
+
+test('custom frame probes expose a new tie and bound the work',()=>{
+  const custom='0, 7, 49, 49, 98'
+  const partial=probe(patches[1].fn,custom)
+  assert.deepEqual(partial.points.filter(p=>p.actual!==p.expected),[{ms:49,expected:3,actual:2}])
+  assert.equal(probe(patches[2].fn,custom).points.filter(p=>p.actual!==p.expected).length,0)
+  for(const bad of ['', '0,201', '9,8', 'hi', '3.1,4', '0,'.repeat(24)+'0']) {
+    assert.throws(()=>probe(patches[0].fn,bad),RangeError)
+  }
+})

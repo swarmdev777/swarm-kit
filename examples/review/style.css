@@ -48,3 +48,13 @@
  .cr-thread,.cr-section{padding:10px}.cr-thread{margin:7px}.cr-thread strong{margin-left:0}
  .cr small,.cr code{font-size:11px}
 }
+.cr-custom{display:flex;gap:7px}
+.cr-custom input{min-width:0;flex:1;background:#090d14;border:1px solid #384354;color:white;font:13px var(--mono);border-radius:5px;padding:6px 8px}
+.cr-custom input[aria-invalid]{border-color:var(--red)}
+.cr-custom button{font-size:12px;padding:6px 8px}
+.cr button:disabled{opacity:.5;cursor:default}
+.cr-meter{gap:5px;padding:11px 14px}
+@container review (min-width:821px) and (max-height:720px){
+ .cr-wrap{padding-block:14px}.cr-toolbar{margin:9px 0}
+ .cr .cr-tests button{padding-block:6px}.cr-side{gap:10px}
+}

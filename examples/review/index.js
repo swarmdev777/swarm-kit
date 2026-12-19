@@ -1,18 +1,8 @@
-import {original,patches,review,reviewComment} from './cases.mjs'
+import {original,patches,review,reviewComment,probe as sweep} from './cases.mjs'
 
 const basename='src/replay/frameAt.js'
 const lines=fn=>String(fn).split('\n')
 
-// Exercise every millisecond on a short trace. Each bar in the timeline
-// compares a real call to the proposed function with the original behavior.
-function sweep(fn,duplicate) {
-  const times=[0,40,80,duplicate?80:100,120]
-  const points=Array.from({length:225},(_,i)=>{
-    const ms=i-12
-    return {ms,expected:original(times,ms),actual:fn(times,ms)}
-  })
-  return {times,points}
-}
 function save(patch,times){
   const program=`// Local replay regression. Run with Node 20 or later.
 import assert from 'node:assert/strict'
@@ -61,7 +51,8 @@ export function mount(root,host) {
         <section class="cr-probe" data-target="cr-probe">
           <div class="cr-section"><b>Seek probe</b><label><input type="checkbox" checked> Duplicate frame</label></div>
           <div class="cr-meter">
-            <code class="cr-input"></code>
+            <div class="cr-custom"><input type="text" maxlength="120" aria-label="Frame timestamps in ms" value="0, 40, 80, 80, 120">
+              <button title="Jump to a failing timestamp">Find failure</button></div>
             <div class="cr-track"></div>
             <input type="range" min="-12" max="212" value="80" aria-label="Seek time in milliseconds">
             <div class="cr-nums"></div><small class="cr-count"></small>
@@ -94,23 +85,58 @@ export function mount(root,host) {
   const seek=$('input[type=range]'),duplicate=$('input[type=checkbox]')
   function probe(){
     const p=trace.points[seek.valueAsNumber+12]
-    $('.cr-input').textContent='frameAt(['+trace.times.join(', ')+'], '+p.ms+')'
     $('.cr-nums').textContent=p.ms+' ms　 Base '+p.expected+'　 PR '+p.actual
     $('.cr-nums').dataset.pass=String(p.expected===p.actual)
   }
+  const field=$('.cr-custom input'),jump=$('.cr-custom button')
   function measure(){
-    trace=sweep(patch.fn,duplicate.checked)
+    try {
+      trace=sweep(patch.fn,field.value)
+    } catch(error) {
+      field.setAttribute('aria-invalid','true')
+      duplicate.disabled=true
+      $('.cr-count').textContent=error.message
+      $('.cr-track').replaceChildren()
+      $('.cr-nums').textContent=''
+      seek.disabled=jump.disabled=$('[data-target=cr-export]').disabled=true
+      return
+    }
+    field.removeAttribute('aria-invalid')
+    duplicate.disabled=false
+    seek.disabled=$('[data-target=cr-export]').disabled=false
+    duplicate.checked=new Set(trace.times).size!==trace.times.length
     let misses=0
     $('.cr-track').replaceChildren(...trace.points.map(p=>{
       const bar=document.createElement('i')
       if(p.actual!==p.expected){bar.className='cr-miss';misses++}
       return bar
     }))
-    $('.cr-count').textContent=misses+' mismatches across 225 seeks · −1 means no frame'
+    jump.disabled=!misses
+    $('.cr-count').textContent=misses+(misses===1?' mismatch':' mismatches')+' across 225 seeks · −1 means no frame'
     probe()
   }
   seek.oninput=probe
-  duplicate.onchange=measure
+  field.oninput=()=>{host.revise();measure()}
+  jump.onclick=()=>{
+    const failures=trace.points.filter(p=>p.expected!==p.actual)
+    const failure=failures.find(p=>p.ms>seek.valueAsNumber)??failures[0]
+    if(!failure)return
+    seek.value=failure.ms
+    probe()
+    host.revise()
+    host.cue({actor:'kimi',verb:'mark',to:'cr-probe',detail:'Reproduced a mismatch at '+failure.ms+' ms.'})
+  }
+  duplicate.onchange=()=>{
+    host.revise()
+    const values=[...new Set(trace.times)]
+    if(duplicate.checked){
+      if(values.length>=24){duplicate.checked=false;$('.cr-count').textContent='Remove one timestamp to make room for a duplicate.';return}
+      const mid=Math.floor((values.length+1)/2)
+      values.splice(mid,0,values[Math.min(mid,values.length-1)])
+    }
+    field.value=values.join(', ')
+    measure()
+  }
   function select(i){
     index=i
     const result=results[i]

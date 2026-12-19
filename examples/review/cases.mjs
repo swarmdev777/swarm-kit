@@ -84,3 +84,20 @@ export function review(id) {
     return { name, expected, actual, pass: actual === expected, input, detail, line };
   });
 }
+
+// Accept data only. A short time window makes an exhaustive sweep cheap.
+export function probe(fn, input) {
+  const text = input.trim();
+  if (!/^\d{1,3}(?:\s*,\s*\d{1,3}){0,23}$/.test(text)) {
+    throw new RangeError('Enter 1–24 comma-separated frame times in ms.');
+  }
+  const times = text.split(',').map(Number);
+  if (times.some((t, i) => t > 200 || t < times[i - 1])) {
+    throw new RangeError('Use ascending times from 0 to 200 ms. Ties are allowed.');
+  }
+  const points = Array.from({length:225}, (_, i) => {
+    const ms = i - 12;
+    return {ms, expected:original(times, ms), actual:fn(times, ms)};
+  });
+  return {times, points};
+}
