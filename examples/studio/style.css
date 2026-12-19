@@ -1,0 +1,74 @@
+.ls-studio {
+  height:100%;container:studio / size;color:#e8ebf4;background:#0e1420;
+  --line:#2d384a;--muted:#a5b2c9;--accent:#bcb0ff
+}
+.ls-layout {
+  height:100%;display:grid;grid-template-columns:clamp(255px,24%,340px) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr);grid-template-areas:"brief top" "brief preview"
+}
+.ls-brief {
+  grid-area:brief;overflow:auto;padding:clamp(16px,2cqw,28px);background:#121a29;
+  border-right:1px solid var(--line)
+}
+.ls-tools,.ls-top,.ls-status,.ls-directions {display:flex;align-items:center;gap:10px}
+.ls-tools,.ls-top {justify-content:space-between}
+.ls-tools strong {font-size:20px;letter-spacing:-.04em}
+.ls-toggle {display:none}
+.ls-fields {display:grid;margin:20px 0;gap:14px}
+.ls-brief label {display:grid;gap:6px;font-size:13px;color:#c2cde0;min-width:0}
+.ls-brief :is(input,textarea) {
+  font:14px/1.42 Space,system-ui,sans-serif;padding:9px 11px;border:1px solid #39465b;
+  border-radius:7px;color:white;background:#0b111e;min-width:0;width:100%;resize:vertical;color-scheme:dark
+}
+.ls-brief :is(input,textarea):hover {border-color:#6b7495}
+.ls-studio :is(input,textarea,button):focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+.ls-directions {gap:6px}
+.ls-directions button {
+  flex:1;min-width:0;padding:5px 5px 7px;font-size:12px;background:#1a2334;color:#ced7e9;
+  border:1px solid var(--line);border-radius:7px
+}
+.ls-directions button[aria-pressed=true] {border-color:var(--accent);background:#383456;color:white}
+.ls-directions i {
+  display:block;border-radius:3px;height:24px;margin-bottom:6px;
+  background:linear-gradient(115deg,#fff4dc 32%,#ff6437 33% 65%,#641f31 66%)
+}
+.ls-directions [data-vibe=night] i {background:linear-gradient(115deg,#7af1ec 32%,#8372e9 33% 65%,#0e0d31 66%)}
+.ls-directions [data-vibe=ink] i {background:linear-gradient(115deg,#f5de61 32%,#ff541d 33% 65%,#1546df 66%)}
+.ls-brief p {font-size:13px;line-height:1.5;color:var(--muted);margin:14px 0 0}
+.ls-top {grid-area:top;padding:12px 2cqw;border-bottom:1px solid var(--line)}
+.ls-top button,.ls-toggle {border-radius:6px;background:var(--accent);color:#17142b;font-size:13px;font-weight:700;padding:9px 16px;white-space:nowrap}
+.ls-studio button:hover {filter:brightness(1.2)}
+.ls-top button:disabled {opacity:.47;cursor:default}
+.ls-status {font:12px/1.3 ui-monospace,monospace;color:#c5cee0}
+.ls-status:before {content:'';width:7px;height:7px;border-radius:50%;background:#eab866;flex:none}
+.ls-status[data-state=done]:before {background:#65e7b9}
+.ls-status[data-state=error]:before {background:#fa7965}
+.ls-stage {
+  grid-area:preview;overflow:auto;display:flex;padding:clamp(14px,2.4cqw,40px);
+  background:radial-gradient(#879cc127 1px,transparent 1px) 0 0/16px 16px,#0b111d
+}
+.ls-preview {margin:auto;width:min(100%,max(545px,153cqh - 175px));box-shadow:0 10px 32px #0005}
+.ls-preview[inert] {opacity:.45}
+.ls-preview[data-stage] :is(.ls-calendar,p),.ls-preview[data-stage=sketch] :is(.ls-logo,h1,.ls-art) {opacity:.13}
+.ls-preview[data-stage=sketch] .ls-art {filter:grayscale(1)}
+@media(prefers-reduced-motion:no-preference){
+  .ls-preview :is(.ls-calendar,p,.ls-logo,h1,.ls-art) {transition:opacity .38s ease,filter .38s ease}
+}
+@container studio (max-width:820px) {
+  .ls-layout {
+    display:grid;grid-template-columns:100%;grid-template-areas:"top" "brief" "preview";
+    grid-template-rows:auto auto minmax(min-content,1fr);overflow:auto
+  }
+  .ls-brief {overflow:visible;padding:12px;border:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:14px}
+  .ls-top {padding:9px 12px}
+  .ls-top button,.ls-toggle {padding:9px 11px;font-size:12px}
+  .ls-status {font-size:11px}
+  .ls-toggle {display:block;background:#28334b;color:white}
+  .ls-tools strong,.ls-brief p,.ls-brief:not([data-open]) .ls-fields {display:none}
+  .ls-fields {grid-row:2;grid-column:1/-1;gap:9px;margin:0}
+  .ls-brief :is(input,textarea) {font-size:16px}
+  .ls-directions button {padding:5px 0;min-height:38px}
+  .ls-directions i {height:8px;margin:0 5px 4px}
+  .ls-stage {overflow:visible;padding:10px}
+  .ls-preview {width:100%}
+}
