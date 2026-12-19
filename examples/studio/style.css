@@ -72,3 +72,4 @@
   .ls-stage {overflow:visible;padding:10px}
   .ls-preview {width:100%}
 }
+.ls-fields .ls-apply{padding:8px 10px;border:1px solid #527490;border-radius:6px;background:#163857;color:#dcf5ff;justify-self:start;font-size:13px}

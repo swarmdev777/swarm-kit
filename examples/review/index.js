@@ -54,6 +54,7 @@ export function mount(root,host) {
             <div class="cr-custom"><input type="text" maxlength="120" aria-label="Frame timestamps in ms" value="0, 40, 80, 80, 120">
               <button title="Jump to a failing timestamp">Find failure</button></div>
             <div class="cr-track"></div>
+            <div class="cr-sim"><button class="cr-play">▶ Replay seeks</button><div class="cr-frames"></div></div>
             <input type="range" min="-12" max="212" value="80" aria-label="Seek time in milliseconds">
             <div class="cr-nums"></div><small class="cr-count"></small>
           </div>
@@ -83,23 +84,67 @@ export function mount(root,host) {
   }
   base.onclick=()=>showBase($('.cr-before').hidden)
   const seek=$('input[type=range]'),duplicate=$('input[type=checkbox]')
+  let frame,restore
+  function stopSweep(){
+    cancelAnimationFrame(frame)
+    if(restore!==undefined){seek.value=restore;restore=undefined;probe()}
+    $('.cr-play').textContent='▶ Replay seeks'
+  }
+  function play(){
+    if(restore!==undefined){stopSweep();return}
+    if(seek.disabled)return
+    const start=performance.now()
+    restore=seek.value
+    $('.cr-play').textContent='■ Stop'
+    const mismatch=trace.points.find(p=>p.ms>=0&&p.actual!==p.expected)||
+      trace.points.find(p=>p.actual!==p.expected)
+    function tick(t){
+      const fraction=Math.min(1,(t-start)/3600)
+      seek.value=trace.points[Math.floor(fraction*(trace.points.length-1))].ms
+      probe()
+      if(fraction<1){frame=requestAnimationFrame(tick);return}
+      stopSweep()
+      if(mismatch){
+        seek.value=mismatch.ms
+        probe()
+      }
+      const detail=mismatch?'Paused at '+mismatch.ms+' ms. Expected frame '+mismatch.expected+', received '+mismatch.actual+'.':'All '+trace.points.length+' seeks agree with the original.'
+      host.cue({actor:'kimi',verb:'check',to:'cr-probe',detail})
+    }
+    frame=requestAnimationFrame(tick)
+  }
+  $('.cr-play').onclick=play
+  host.signal.addEventListener('abort',stopSweep,{once:true})
   function probe(){
     const p=trace.points[seek.valueAsNumber+12]
     $('.cr-nums').textContent=p.ms+' ms　 Base '+p.expected+'　 PR '+p.actual
+    for(const [i,box] of [...$('.cr-frames').children].entries()){
+      box.classList.toggle('cr-base-pos',i===p.expected)
+      box.classList.toggle('cr-pr-pos',i===p.actual)
+    }
     $('.cr-nums').dataset.pass=String(p.expected===p.actual)
   }
   const field=$('.cr-custom input'),jump=$('.cr-custom button')
   function measure(){
+    stopSweep()
+    $('.cr-frames').replaceChildren()
     try {
       trace=sweep(patch.fn,field.value)
     } catch(error) {
       field.setAttribute('aria-invalid','true')
-      duplicate.disabled=true
+      $('.cr-play').disabled=duplicate.disabled=true
       $('.cr-count').textContent=error.message
       $('.cr-track').replaceChildren()
       $('.cr-nums').textContent=''
       seek.disabled=jump.disabled=$('[data-target=cr-export]').disabled=true
       return
+    }
+    $('.cr-play').disabled=false
+    for(const [i,time] of trace.times.entries()){
+      const box=document.createElement('span')
+      box.textContent=i
+      box.title='Frame '+i+' at '+time+' ms'
+      $('.cr-frames').append(box)
     }
     field.removeAttribute('aria-invalid')
     duplicate.disabled=false
@@ -115,9 +160,10 @@ export function mount(root,host) {
     $('.cr-count').textContent=misses+(misses===1?' mismatch':' mismatches')+' across 225 seeks · −1 means no frame'
     probe()
   }
-  seek.oninput=probe
+  seek.oninput=()=>{restore=undefined;stopSweep();probe()}
   field.oninput=()=>{host.revise();measure()}
   jump.onclick=()=>{
+    stopSweep()
     const failures=trace.points.filter(p=>p.expected!==p.actual)
     const failure=failures.find(p=>p.ms>seek.valueAsNumber)??failures[0]
     if(!failure)return
@@ -165,11 +211,15 @@ export function mount(root,host) {
       b.dataset.target='cr-case-'+i
       b.dataset.pass=String(r.pass)
       b.textContent=(r.pass?'✓  ':'×  ')+r.name
-      b.onclick=()=>{host.revise();select(i)}
+      b.onclick=()=>{
+        stopSweep();host.revise();select(i)
+        host.cue({actor:'qwen',verb:'carry',from:b.dataset.target,to:'cr-line-'+r.line,value:r.name,detail:r.input+' → '+r.actual+', expected '+r.expected})
+      }
       return b
     }))
     select(Math.max(0,results.findIndex(r=>!r.pass)))
     measure()
+    if(!host.reducedMotion&&!seek.disabled)play()
     const focus=results[index]
     host.sequence([
       [{actor:'claude',verb:'mark',to:'cr-line-'+focus.line,detail:'Reviewed '+basename+' L'+focus.line},
@@ -187,5 +237,5 @@ export function mount(root,host) {
   }
   $('.cr-run').onclick=()=>{host.revise();render()}
   $('[data-target=cr-export]').onclick=()=>save(patch,trace.times)
-  return {start:render,snapshot:()=>({revision:patch.id,results}),destroy:()=>el.remove()}
+  return {start:render,snapshot:()=>({revision:patch.id,results}),destroy:()=>{stopSweep();el.remove()}}
 }

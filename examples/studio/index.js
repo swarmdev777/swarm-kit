@@ -29,6 +29,8 @@ export function mount(root, host) {
             <button type="button" class="ls-toggle" aria-expanded="false" aria-controls="studio-fields">Edit brief</button>
           </div>
           <div class="ls-fields" id="studio-fields">
+            <label>Describe your launch<textarea class="ls-ask" rows="2" maxlength="200" placeholder="Launch Nightshift — a dark dashboard for game servers"></textarea></label>
+            <button type="button" class="ls-apply">Fill brief from prompt</button>
             <label>Startup name<input id="studio-name" name="name" data-target="studio-name" maxlength="${limits.name}" required></label>
             <label>Headline<input id="studio-headline" name="headline" data-target="studio-headline" maxlength="${limits.headline}" required></label>
             <label>Pitch &amp; audience<textarea id="studio-pitch" name="pitch" data-target="studio-pitch" maxlength="${limits.pitch}" rows="4" required></textarea></label>
@@ -37,7 +39,7 @@ export function mount(root, host) {
           <div class="ls-directions" role="group" aria-label="Visual style" data-target="studio-vibes">
             ${vibes.map(v=>`<button type="button" data-vibe="${v}" aria-pressed="${v===vibe}"><i></i>${labels[v]}</button>`).join('')}
           </div>
-          <p>Switch styles mid-build. Your brief stays in this window.</p>
+          <p>Local template · Use “Name — description” to fill the brief. Edit any field before export.</p>
         </form>
         <div class="ls-stage">
           <div class="ls-preview">${result.html}</div>
@@ -111,7 +113,23 @@ export function mount(root, host) {
   }
 
   form.addEventListener('submit', e=>e.preventDefault(), options)
-  form.addEventListener('input', ()=>update(320), options)
+  const prompt=$('.ls-ask')
+  form.addEventListener('input',e=>{if(e.target!==prompt)update(320)},options)
+  $('.ls-apply').onclick=()=>{
+    const text=prompt.value.trim().replace(/\s+/g,' ')
+    if(!text){prompt.focus();return}
+    const brief=text.replace(/^(?:(?:build|create|make) (?:a |an )?(?:landing page|site|website) for |launch )/i,'')
+    const parts=brief.match(/^(.{1,32}?)(?:\s+[-–—]\s+|[:,]\s*|\s+(?:is |for ))(.+)$/i)
+    const product=parts?.[1]||brief.split(' ')[0]
+    const pitch=parts?.[2]||brief
+    const headline=pitch.split(/[.!?]/)[0].trim()||product
+    form.elements.namedItem('name').value=product.slice(0,limits.name)
+    form.elements.namedItem('headline').value=(headline[0].toUpperCase()+headline.slice(1)).slice(0,limits.headline)
+    form.elements.namedItem('pitch').value=pitch.slice(0,limits.pitch)
+    vibe=/dark|night|space|cyber|game/i.test(text)?'night':/print|paper|ink|minimal/i.test(text)?'ink':'dawn'
+    for(const b of choices)b.setAttribute('aria-pressed',String(b.dataset.vibe===vibe))
+    update(0)
+  }
   const toggle = $('.ls-toggle')
   toggle.addEventListener('click', ()=>{
     const open = form.toggleAttribute('data-open')

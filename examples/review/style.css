@@ -58,3 +58,11 @@
  .cr-wrap{padding-block:14px}.cr-toolbar{margin:9px 0}
  .cr .cr-tests button{padding-block:6px}.cr-side{gap:10px}
 }
+.cr-sim,.cr-frames{display:flex;align-items:center;gap:5px}
+.cr-sim{justify-content:space-between}
+.cr .cr-play{font-size:11px;padding:5px;white-space:nowrap}
+.cr-frames{flex:1;min-width:0;gap:2px}
+.cr-frames span{flex:1;text-align:center;font:11px/22px var(--mono);background:#182231;color:#95a3be;overflow:hidden;border-top:3px solid transparent;border-bottom:3px solid transparent}
+.cr-frames .cr-base-pos{background:#174235;border-top-color:var(--mint);color:#fff}
+.cr-frames .cr-pr-pos{background:#283457;border-bottom-color:#80aaff;color:#fff}
+.cr-frames .cr-pr-pos:not(.cr-base-pos){background:#572433;border-bottom-color:var(--red)}
