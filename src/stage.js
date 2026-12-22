@@ -1,7 +1,7 @@
 import {createCursors} from './cursors.js'
 
 // A stage plays one row of cues at a time. It never dispatches browser input.
-export function createSwarm(root, layer, options={}) {
+export function createStage(root, layer, options={}) {
   const life = new AbortController()
   const reducedMotion = options.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches
   const overlay = createCursors(layer, {root, cast:options.cast, reducedMotion})
