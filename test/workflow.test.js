@@ -99,3 +99,31 @@ test('rejects invalid graphs and unknown inputs before starting tasks',async()=>
   assert.throws(()=>createWorkflow([task('a')],{concurrency:0}),/concurrency/)
   await assert.rejects(createWorkflow([task('a')]).run({unknown:4}),/Unknown input/)
 })
+
+test('random graphs run every task once, after its dependencies and within the limit',async()=>{
+  let seed = 7
+  const r = () => (seed = seed*48271%2147483647)/2147483647
+  for (let round = 0; round < 40; round++) {
+    const n = 2+Math.floor(r()*12), limit = 1+Math.floor(r()*4), done = new Set(), ran = []
+    let now = 0
+    const tasks = Array.from({length:n},(_,i)=>({id:'t'+i,needs:Array.from({length:i},(_,k)=>'t'+k).filter(()=>r()<.3),async run({deps}){
+      assert.ok(++now<=limit)
+      for (const id of tasks[i].needs) assert.ok(done.has(id))
+      assert.deepEqual(Object.keys(deps),tasks[i].needs)
+      await new Promise(x=>setTimeout(x,r()*2));now--;done.add('t'+i);ran.push(i)
+    }}))
+    const {status} = await createWorkflow([...tasks].reverse(),{concurrency:limit}).run()
+    assert.equal(status,'done');assert.equal(ran.length,n);assert.equal(new Set(ran).size,n)
+  }
+})
+test('a failure blocks exactly the tasks that depend on it',async()=>{
+  let seed = 11
+  const r = () => (seed = seed*48271%2147483647)/2147483647
+  for (let round = 0; round < 40; round++) {
+    const n = 3+Math.floor(r()*10), bad = Math.floor(r()*n), needs = Array.from({length:n},(_,i)=>Array.from({length:i},(_,k)=>k).filter(()=>r()<.35))
+    const hit = new Set([bad])
+    needs.forEach((list,i)=>{if(list.some(k=>hit.has(k)))hit.add(i)})
+    const {states} = await createWorkflow(needs.map((list,i)=>task('t'+i,list.map(k=>'t'+k),()=>{if(i===bad)throw Error('x')}))).run()
+    for (let i = 0; i < n; i++) assert.equal(states['t'+i],i===bad?'failed':hit.has(i)?'blocked':'done')
+  }
+})

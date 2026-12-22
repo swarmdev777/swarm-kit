@@ -66,7 +66,7 @@ export function createWorkflow(steps, {concurrency=4, reuse=false}={}) {
       states.set(id,status)
       const event = {id,actor,status,ms:Math.round(performance.now()-started)}
       events.push(event)
-      onEvent?.({...event})
+      onEvent?.({...event,...(values.has(id) && {value:values.get(id)}),...(errors.has(id) && {error:errors.get(id)})})
     }
     function start(task) {
       const {id,actor,needs} = task
