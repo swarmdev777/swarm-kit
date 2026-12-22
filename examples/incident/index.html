@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Incident · swarm-kit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+#desk{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.svc{padding:11px 12px}
+.svc header{display:flex;justify-content:space-between;font-weight:650}
+.svc output{font-size:13px;color:#6b6453}
+.svc svg{display:block;width:100%;height:46px;margin-top:6px;overflow:visible}
+.svc path{fill:none;stroke:#17150f;stroke-width:1.6;vector-effect:non-scaling-stroke}
+.svc.hot{background:#ffeadb}.svc.root{background:#ffd9d6;outline:3px solid #a32632;outline-offset:-1px}
+.panel{grid-column:span 2;min-height:196px}
+.panel ul{list-style:none;margin:0;padding:0;font:13px/1.5 ui-monospace,monospace}
+.panel li{padding:4px 6px;margin:0 -6px;border-radius:4px;overflow-wrap:anywhere}
+.panel li.mark{background:#ffe27a}
+#report{grid-column:1/-1;background:#17150f;color:#f3efe6;display:flex;justify-content:space-between;gap:20px;align-items:center;min-height:82px}
+#report b{font-size:22px;letter-spacing:-.02em;line-height:1.2}
+#report span{font-size:14px;opacity:.75;text-align:right}
+@media(max-width:760px){#desk{grid-template-columns:1fr 1fr}#report{display:block}#report span{display:block;text-align:left;margin-top:8px}}
+@media(max-width:480px){.panel{grid-column:1/-1}}
+</style>
+<body class="wide">
+<a class="back" href="../../">swarm-kit</a>
+<h1>Incident</h1>
+<p>Seven services slow down and one of them is to blame. Four checks work through thirty minutes of generated telemetry and name the release that caused it.</p>
+<div class="tools"><button id="run">Investigate</button><button class="plain" id="next">Another incident</button><small id="seed"></small></div>
+<main id="desk"></main>
+<script type="module">
+import {createCrew} from '../../src/index.js'
+import {services, makeIncident, findOnsets, findRoot, findDeploys, findErrors, conclude, MINUTES} from './model.mjs'
+
+const $ = s => document.querySelector(s), names = Object.keys(services)
+$('#desk').innerHTML = names.map(n => `<section class="box svc" data-target="${n}"><header>${n}<output></output></header><svg viewBox="0 0 100 46" preserveAspectRatio="none" aria-hidden="true"><path/></svg></section>`).join('') +
+  `<section class="box svc" data-target="map"><header>calls</header><small>web, api, then auth, orders, search. orders calls payments and stock.</small></section>
+  <section class="box panel" data-target="deploys"><h2>releases</h2><ul></ul></section><section class="box panel" data-target="logs"><h2>new errors</h2><ul></ul></section>
+  <section class="box" id="report" data-target="report" role="status"><b></b><span></span></section>`
+const card = name => $(`[data-target=${name}]`)
+let seed = 1, data
+const clock = minute => '14:'+String(minute).padStart(2,'0')
+
+const crew = createCrew('#desk',[
+  {id:'onsets',actor:'Pim',at:'web',to:'map',verb:'mark',say:v => Object.keys(v).length+' slow',run:({input}) => findOnsets(input)},
+  {id:'errors',actor:'Bruno',needs:['onsets'],at:'logs',verb:'type',to:'report',say:v => v.length+' new',run:({input,deps}) => findErrors(input,deps.onsets)},
+  {id:'deploys',actor:'Odile',needs:['onsets'],at:'deploys',verb:'mark',to:'report',say:v => v.length+' in range',run:({input,deps}) => findDeploys(input,deps.onsets)},
+  {id:'root',actor:'Pim',needs:['onsets'],at:'map',verb:'check',to:'report',say:v => v,run:({deps}) => findRoot(deps.onsets)},
+  {id:'report',actor:'Nell',needs:['root','deploys','errors'],at:'report',verb:'check',run:({deps}) => conclude(deps)}
+],{pace:.55,onEvent:({id,status,value}) => {
+  if (status !== 'done') return
+  if (id === 'onsets') for (const [name,{minute,times}] of Object.entries(value)) { card(name).classList.add('hot'); card(name).querySelector('output').textContent = `${times.toFixed(1)}× since ${clock(minute)}` }
+  if (id === 'root') card(value).classList.add('root')
+  if (id === 'deploys') document.querySelectorAll('[data-target=deploys] li').forEach((li,i) => li.classList.toggle('mark',value.includes(data.deploys[i])))
+  if (id === 'errors') $('[data-target=logs] ul').replaceChildren(...value.slice(0,5).map(e => Object.assign(document.createElement('li'),{textContent:`${e.count} × ${e.service}: ${e.text}`})))
+}})
+function show() {
+  data = makeIncident(seed); $('#seed').textContent = 'Generated, seed '+seed
+  for (const name of names) {
+    const values = data.metrics[name], top = Math.max(...values,300)
+    card(name).className = 'box svc'; card(name).querySelector('output').textContent = values.at(-1)+' ms'
+    card(name).querySelector('path').setAttribute('d',values.map((v,i) => (i ? 'L' : 'M')+(i/(MINUTES-1)*100).toFixed(1)+' '+(44-v/top*40).toFixed(1)).join(''))
+  }
+  $('[data-target=deploys] ul').replaceChildren(...data.deploys.map(d => Object.assign(document.createElement('li'),{textContent:`${clock(d.minute)}  ${d.service} ${d.version}  ${d.note}`})))
+  $('[data-target=logs] ul').replaceChildren()
+}
+async function run() {
+  show(); $('#report b').textContent = 'Looking'; $('#report span').textContent = data.logs.length+' log lines, '+names.length*MINUTES+' measurements'
+  const {status,values} = await crew.run({onsets:data,errors:data,deploys:data},{force:true})
+  if (status !== 'done') return
+  const {root,deploy,error,sure} = values.report
+  $('#report b').textContent = sure ? `Roll back ${root} ${deploy.version}` : `${root} is the source, no release fits`
+  $('#report span').textContent = sure ? `Released ${clock(deploy.minute)}. New error, ${error.count} times: ${error.text}` : ''
+}
+$('#run').onclick = run
+$('#next').onclick = () => { seed++; run() }
+run()
+</script>
+</body>
+</html>
