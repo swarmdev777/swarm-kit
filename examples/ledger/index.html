@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledger · swarm-kit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+#desk{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+td{padding:8px 6px;border-top:1px solid #ded6c4}tr:first-child td{border-top:0}
+td:last-child{text-align:right;width:104px}
+td input{text-align:right;font-variant-numeric:tabular-nums}
+tr[data-kind]{background:#d9f2e2}tr[data-kind=short],tr[data-kind=open]{background:#ffd9d6}
+tr small{display:block;min-height:1.4em}
+#sum{grid-column:1/-1;background:#17150f;color:#f3efe6;min-height:74px}
+#sum b{display:block;font-size:20px;letter-spacing:-.02em}#sum small{color:#cfc7b4}
+#layer{position:absolute;inset:0;pointer-events:none}
+@media(max-width:700px){#desk{gap:8px}.box{padding:9px}td{padding:6px 3px;font-size:12px}td:last-child{width:72px}td input{font-size:12px}}
+</style>
+<a class="back" href="../../">swarm-kit</a>
+<h1>Ledger</h1>
+<p>Invented invoices and payments. Change any amount and the books are matched again: by reference, by amount, by two parts, and last as a short payment.</p>
+<div class="tools"><button id="again">Match again</button><button class="plain" id="next">New books</button></div>
+<main id="desk"><section class="box"><h2>invoices</h2><table id="invoices"></table></section><section class="box"><h2>payments</h2><table id="payments"></table></section>
+<section class="box" id="sum" data-target="sum" role="status"><b></b><small></small></section><div id="layer"></div></main>
+<script type="module">
+import {createStage} from '../../src/index.js'
+import {makeBooks, reconcile, money} from './model.mjs'
+
+const $ = s => document.querySelector(s), words = {reference:'Same reference',amount:'Same amount',parts:'Two parts',short:'Short'}
+const stage = createStage($('#desk'),$('#layer'))
+let seed = 1, books, pass = 0
+function draw() {
+  for (const kind of ['invoices','payments']) $('#'+kind).innerHTML = books[kind].map(x =>
+    `<tr data-target="${x.id}"><td>${kind === 'invoices' ? x.firm+' '+x.id : x.text}<small></small></td><td><input value="${money(x.cents)}" inputmode="decimal" aria-label="Amount of ${x.id}" data-id="${x.id}"></td></tr>`).join('').replaceAll(' & ',' &amp; ')
+}
+const row = id => $(`[data-target="${id}"]`)
+const mark = (id, kind, text) => { row(id).dataset.kind = kind; row(id).querySelector('small').textContent = text }
+async function run() {
+  const mine = ++pass
+  stage.revise()
+  for (const tr of document.querySelectorAll('tr')) { delete tr.dataset.kind; tr.querySelector('small').textContent = '' }
+  const {found,unpaid,unknown} = reconcile(books), names = ['Pim','Odile','Bruno']
+  $('#sum b').textContent = 'Matching'; $('#sum small').textContent = ''
+  // The result is known already. The cursors show how it came about, three at a time.
+  const line = [...found]
+  const show = async actor => {
+    for (let f; f = line.shift();) {
+      const note = f.kind === 'short' ? 'Short by '+money(-f.difference) : words[f.kind]
+      for (const p of f.payments) { if (!await stage.cue({actor,verb:'carry',from:p,to:f.invoice,value:note,ms:950})) return; mark(p,f.kind,note) }
+      mark(f.invoice,f.kind,note)
+    }
+  }
+  await Promise.all(names.map(show))
+  if (mine !== pass) return
+  unpaid.forEach(id => mark(id,'open','No payment')); unknown.forEach(id => mark(id,'open','No invoice'))
+  const short = found.filter(f => f.kind === 'short').reduce((n,f) => n-f.difference,0), due = books.invoices.filter(i => unpaid.includes(i.id)).reduce((n,i) => n+i.cents,0)
+  $('#sum b').textContent = `${found.length-found.filter(f => f.kind === 'short').length} of ${books.invoices.length} invoices settled, ${money(due+short)} still due`
+  $('#sum small').textContent = `${unpaid.length} unpaid, ${unknown.length} payments without an invoice`
+}
+let timer
+$('#desk').addEventListener('input',({target}) => {
+  const cents = Math.round(Number(target.value.replace(',','.'))*100), good = Number.isFinite(cents) && cents > 0 && target.value.trim()
+  target.setAttribute('aria-invalid',String(!good)); if (!good) return
+  ;[...books.invoices,...books.payments].find(x => x.id === target.dataset.id).cents = cents
+  clearTimeout(timer); timer = setTimeout(run,350)
+})
+$('#again').onclick = run
+$('#next').onclick = () => { seed++; books = makeBooks(seed); draw(); run() }
+books = makeBooks(seed); draw(); run()
+</script>
+</html>
