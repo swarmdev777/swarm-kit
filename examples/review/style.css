@@ -66,3 +66,10 @@
 .cr-frames .cr-base-pos{background:#174235;border-top-color:var(--mint);color:#fff}
 .cr-frames .cr-pr-pos{background:#283457;border-bottom-color:#80aaff;color:#fff}
 .cr-frames .cr-pr-pos:not(.cr-base-pos){background:#572433;border-bottom-color:var(--red)}
+
+.cr-steps{display:flex;list-style:none;margin:0 0 0 auto;padding:0;gap:4px;font:600 12px var(--mono);color:var(--fade)}
+.cr-steps li{padding:7px 9px;border-radius:5px;background:#161e2a}
+.cr-steps li[data-now]{color:#fff;box-shadow:inset 0 0 0 1px #6e94bf}
+.cr-steps li[data-pass=true]{color:var(--mint)}
+.cr-code .cr-changed{background:#1d5a45;box-shadow:inset 3px 0 var(--mint)}
+.cr .cr-tour{background:#1c4b43;border-color:#3f8d7d;color:#c9ffef}

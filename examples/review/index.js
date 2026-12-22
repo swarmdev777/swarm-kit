@@ -34,6 +34,8 @@ export function mount(root,host) {
       <button data-target="cr-export">Download repro ↓</button>
     </div>
     <div class="cr-toolbar"><div class="cr-patches" role="group" aria-label="Revision"></div>
+      <ol class="cr-steps" aria-label="Suite result by revision"></ol>
+      <button class="cr-tour" title="Reproduce, repair, challenge, repair again">▶ Break and fix it</button>
       <button class="cr-run">↻ Review</button>
     </div>
     <div class="cr-layout">
@@ -197,8 +199,51 @@ export function mount(root,host) {
     note.querySelector('p').textContent=!result.pass&&result.name==='Same timestamp'?reviewComment:result.detail
     note.querySelector('code').textContent=result.input+' → '+result.actual+'　 expected '+result.expected
   }
-  function render(){
+  // Counts come from the real suite. A revision shows its score once it has run.
+  const scores=new Map()
+  function steps(){
+    $('.cr-steps').replaceChildren(...patches.map(p=>{
+      const item=document.createElement('li'),score=scores.get(p.id)
+      item.textContent=score===undefined?'– / 8':score+' / 8'
+      item.title=p.label
+      item.toggleAttribute('data-now',p===patch)
+      item.dataset.pass=String(score===8)
+      return item
+    }))
+  }
+  function changedLines(before){
+    const old=new Set(lines(before.fn).map(l=>l.trim()))
+    lines(patch.fn).forEach((l,i)=>{if(!old.has(l.trim()))$('.cr-after').children[i].classList.add('cr-changed')})
+  }
+  // Each cue reports whether the visitor has taken over in the meantime.
+  async function tour(){
+    host.revise();stopSweep()
+    const mine=tourId=Symbol()
+    const say=cue=>tourId===mine&&!host.signal.aborted?host.cue({ms:1500,...cue}):false
+    const use=next=>{const before=patch;patch=next;render(true);if(before!==next)changedLines(before)}
+    const failing=()=>trace?.points.find(p=>p.ms>=0&&p.expected!==p.actual)||trace?.points.find(p=>p.expected!==p.actual)
+    const score=()=>results.filter(r=>r.pass).length+' / 8'
+    use(patches[0])
+    let bad=failing()
+    if(bad){seek.value=bad.ms;probe()}
+    if(!await say({actor:'kimi',verb:'check',to:'cr-probe',value:'Reproduce',detail:bad?'At '+bad.ms+' ms the original shows frame '+bad.expected+', this revision shows '+bad.actual+'.':'No mismatch for these timestamps. The suite still has '+score()+'.'}))return
+    select(results.findIndex(r=>r.name==='Before first frame'))
+    if(!await say({actor:'gpt',verb:'mark',to:'cr-line-'+results[index].line,value:'Bounds',detail:'Math.max hides the empty state. Remove it.'}))return
+    use(patches[1])
+    if(!await say({actor:'gpt',verb:'mark',to:'cr-total',value:score(),detail:'Bounds fixed. '+score()+' pass.'}))return
+    select(results.findIndex(r=>r.name==='Same timestamp'))
+    bad=failing()
+    if(bad){seek.value=bad.ms;probe()}
+    if(!await say({actor:'qwen',verb:'carry',from:'cr-case-'+index,to:'cr-note',value:'80, 80',detail:'Bounds fixed, duplicate timestamps still fail. Expected frame 3, received 2.'}))return
+    use(patches[2])
+    if(!await say({actor:'gpt',verb:'mark',to:'cr-line-'+results[2].line,value:'Advance on ties',detail:'Move past equal times, then step back once.'}))return
+    await say({actor:'claude',verb:'check',to:'cr-total',value:score(),detail:score()+' pass. '+trace?.points.filter(p=>p.expected!==p.actual).length+' mismatches across 225 seeks.'})
+  }
+  let tourId=null
+  function render(quiet=false){
     results=review(patch.id)
+    scores.set(patch.id,results.filter(r=>r.pass).length)
+    steps()
     const failed=results.filter(r=>!r.pass)
     el.dataset.pass=String(!failed.length)
     const count=$('[data-target=cr-total]')
@@ -219,6 +264,7 @@ export function mount(root,host) {
     }))
     select(Math.max(0,results.findIndex(r=>!r.pass)))
     measure()
+    if(quiet)return
     if(!host.reducedMotion&&!seek.disabled)play()
     const focus=results[index]
     host.sequence([
@@ -229,6 +275,9 @@ export function mount(root,host) {
       {actor:'claude',verb:'check',to:'cr-note',detail:failed.length?failed.length+' changes to check.':'Regression suite passed.'}
     ])
   }
+  // Any pointer or key input ends the guided pass and keeps the current revision.
+  for(const type of ['pointerdown','keydown'])el.addEventListener(type,()=>{if(tourId){tourId=null;host.revise()}},{capture:true,signal:host.signal})
+  $('.cr-tour').onclick=tour
   for(const item of patches){
     const b=document.createElement('button')
     b.dataset.id=item.id;b.textContent=item.label
@@ -237,5 +286,5 @@ export function mount(root,host) {
   }
   $('.cr-run').onclick=()=>{host.revise();render()}
   $('[data-target=cr-export]').onclick=()=>save(patch,trace.times)
-  return {start:render,snapshot:()=>({revision:patch.id,results}),destroy:()=>{stopSweep();el.remove()}}
+  return {start:()=>new URLSearchParams(location.search).get('tour')==='1'&&!host.reducedMotion?tour():render(),snapshot:()=>({revision:patch.id,results}),destroy:()=>{stopSweep();el.remove()}}
 }
