@@ -67,22 +67,22 @@ export function mount(root, host) {
     if (first && !host.reducedMotion) preview.dataset.stage = 'sketch'
     indicate('Setting type & colour')
     if (!(await Promise.all([
-      cue('claude','type','title','Set the headline to fit its length.',990),
-      cue('gpt','mark','logo','Drew a sun mark from the startup name.',780),
-      cue('kimi','fan','art','Mapped the ridges and shoreline.',1250)
+      cue('Pim','type','title','Set the headline to fit its length.',990),
+      cue('Odile','mark','logo','Drew a sun mark from the startup name.',780),
+      cue('Nell','fan','art','Mapped the ridges and shoreline.',1250)
     ])).every(Boolean) || !check()) return
 
     if (first && !host.reducedMotion) preview.dataset.stage = 'finish'
     indicate('Adding the launch date')
     if (!(await Promise.all([
-      cue('claude','type','copy','Set the pitch below the headline.',950),
-      cue('gpt','carry','cta','Built the all-day calendar reminder.',1330,'launch',state.date),
-      cue('kimi','mark','art','Applied the '+labels[vibe]+' palette.',1090)
+      cue('Pim','type','copy','Set the pitch below the headline.',950),
+      cue('Odile','carry','cta','Built the all-day calendar reminder.',1330,'launch',state.date),
+      cue('Nell','mark','art','Applied the '+labels[vibe]+' palette.',1090)
     ])).every(Boolean) || !check()) return
 
     delete preview.dataset.stage
     indicate('Packing offline HTML')
-    if (!await cue('qwen','check','export','Packaged the page and calendar in one HTML file.',850) || !check()) return
+    if (!await cue('Bruno','check','export','Packaged the page and calendar in one HTML file.',850) || !check()) return
     ready = true
     indicate('Ready offline')
   }

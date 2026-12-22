@@ -43,7 +43,7 @@ export function mount(root,host) {
         <div class="cr-section"><b>${basename}</b><button class="cr-base" aria-expanded="false"></button></div>
         <div class="cr-scroll"><div class="cr-code cr-before" hidden></div><div class="cr-code cr-after" data-target="cr-code"></div></div>
         <div class="cr-thread" data-target="cr-note">
-          <div class="cr-line"><b>Claude</b><small></small><strong></strong></div>
+          <div class="cr-line"><b>Pim</b><small></small><strong></strong></div>
           <p></p><code></code>
         </div>
       </section>
@@ -100,8 +100,9 @@ export function mount(root,host) {
     $('.cr-play').textContent='■ Stop'
     const mismatch=trace.points.find(p=>p.ms>=0&&p.actual!==p.expected)||
       trace.points.find(p=>p.actual!==p.expected)
+    // A frame can carry a time from just before the start.
     function tick(t){
-      const fraction=Math.min(1,(t-start)/3600)
+      const fraction=Math.max(0,Math.min(1,(t-start)/3600))
       seek.value=trace.points[Math.floor(fraction*(trace.points.length-1))].ms
       probe()
       if(fraction<1){frame=requestAnimationFrame(tick);return}
@@ -111,7 +112,7 @@ export function mount(root,host) {
         probe()
       }
       const detail=mismatch?'Paused at '+mismatch.ms+' ms. Expected frame '+mismatch.expected+', received '+mismatch.actual+'.':'All '+trace.points.length+' seeks agree with the original.'
-      host.cue({actor:'kimi',verb:'check',to:'cr-probe',detail})
+      host.cue({actor:'Nell',verb:'check',to:'cr-probe',detail})
     }
     frame=requestAnimationFrame(tick)
   }
@@ -172,7 +173,7 @@ export function mount(root,host) {
     seek.value=failure.ms
     probe()
     host.revise()
-    host.cue({actor:'kimi',verb:'mark',to:'cr-probe',detail:'Reproduced a mismatch at '+failure.ms+' ms.'})
+    host.cue({actor:'Nell',verb:'mark',to:'cr-probe',detail:'Reproduced a mismatch at '+failure.ms+' ms.'})
   }
   duplicate.onchange=()=>{
     host.revise()
@@ -226,18 +227,18 @@ export function mount(root,host) {
     use(patches[0])
     let bad=failing()
     if(bad){seek.value=bad.ms;probe()}
-    if(!await say({actor:'kimi',verb:'check',to:'cr-probe',value:'Reproduce',detail:bad?'At '+bad.ms+' ms the original shows frame '+bad.expected+', this revision shows '+bad.actual+'.':'No mismatch for these timestamps. The suite still has '+score()+'.'}))return
+    if(!await say({actor:'Nell',verb:'check',to:'cr-probe',value:'Reproduce',detail:bad?'At '+bad.ms+' ms the original shows frame '+bad.expected+', this revision shows '+bad.actual+'.':'No mismatch for these timestamps. The suite still has '+score()+'.'}))return
     select(results.findIndex(r=>r.name==='Before first frame'))
-    if(!await say({actor:'gpt',verb:'mark',to:'cr-line-'+results[index].line,value:'Bounds',detail:'Math.max hides the empty state. Remove it.'}))return
+    if(!await say({actor:'Odile',verb:'mark',to:'cr-line-'+results[index].line,value:'Bounds',detail:'Math.max hides the empty state. Remove it.'}))return
     use(patches[1])
-    if(!await say({actor:'gpt',verb:'mark',to:'cr-total',value:score(),detail:'Bounds fixed. '+score()+' pass.'}))return
+    if(!await say({actor:'Odile',verb:'mark',to:'cr-total',value:score(),detail:'Bounds fixed. '+score()+' pass.'}))return
     select(results.findIndex(r=>r.name==='Same timestamp'))
     bad=failing()
     if(bad){seek.value=bad.ms;probe()}
-    if(!await say({actor:'qwen',verb:'carry',from:'cr-case-'+index,to:'cr-note',value:'80, 80',detail:'Bounds fixed, duplicate timestamps still fail. Expected frame 3, received 2.'}))return
+    if(!await say({actor:'Bruno',verb:'carry',from:'cr-case-'+index,to:'cr-note',value:'80, 80',detail:'Bounds fixed, duplicate timestamps still fail. Expected frame 3, received 2.'}))return
     use(patches[2])
-    if(!await say({actor:'gpt',verb:'mark',to:'cr-line-'+results[2].line,value:'Advance on ties',detail:'Move past equal times, then step back once.'}))return
-    await say({actor:'claude',verb:'check',to:'cr-total',value:score(),detail:score()+' pass. '+trace?.points.filter(p=>p.expected!==p.actual).length+' mismatches across 225 seeks.'})
+    if(!await say({actor:'Odile',verb:'mark',to:'cr-line-'+results[2].line,value:'Advance on ties',detail:'Move past equal times, then step back once.'}))return
+    await say({actor:'Pim',verb:'check',to:'cr-total',value:score(),detail:score()+' pass. '+trace?.points.filter(p=>p.expected!==p.actual).length+' mismatches across 225 seeks.'})
   }
   let tourId=null
   function render(quiet=false){
@@ -258,7 +259,7 @@ export function mount(root,host) {
       b.textContent=(r.pass?'✓  ':'×  ')+r.name
       b.onclick=()=>{
         stopSweep();host.revise();select(i)
-        host.cue({actor:'qwen',verb:'carry',from:b.dataset.target,to:'cr-line-'+r.line,value:r.name,detail:r.input+' → '+r.actual+', expected '+r.expected})
+        host.cue({actor:'Bruno',verb:'carry',from:b.dataset.target,to:'cr-line-'+r.line,value:r.name,detail:r.input+' → '+r.actual+', expected '+r.expected})
       }
       return b
     }))
@@ -268,11 +269,11 @@ export function mount(root,host) {
     if(!host.reducedMotion&&!seek.disabled)play()
     const focus=results[index]
     host.sequence([
-      [{actor:'claude',verb:'mark',to:'cr-line-'+focus.line,detail:'Reviewed '+basename+' L'+focus.line},
-       {actor:'gpt',verb:'fan',to:'cr-total',targets:results.map((_,i)=>'cr-case-'+i),detail:count.textContent},
-       {actor:'kimi',verb:'check',to:'cr-probe',detail:$('.cr-count').textContent}],
-      {actor:'qwen',verb:'carry',from:'cr-case-'+index,to:'cr-note',value:focus.name,detail:focus.detail},
-      {actor:'claude',verb:'check',to:'cr-note',detail:failed.length?failed.length+' changes to check.':'Regression suite passed.'}
+      [{actor:'Pim',verb:'mark',to:'cr-line-'+focus.line,detail:'Reviewed '+basename+' L'+focus.line},
+       {actor:'Odile',verb:'fan',to:'cr-total',targets:results.map((_,i)=>'cr-case-'+i),detail:count.textContent},
+       {actor:'Nell',verb:'check',to:'cr-probe',detail:$('.cr-count').textContent}],
+      {actor:'Bruno',verb:'carry',from:'cr-case-'+index,to:'cr-note',value:focus.name,detail:focus.detail},
+      {actor:'Pim',verb:'check',to:'cr-note',detail:failed.length?failed.length+' changes to check.':'Regression suite passed.'}
     ])
   }
   // Any pointer or key input ends the guided pass and keeps the current revision.

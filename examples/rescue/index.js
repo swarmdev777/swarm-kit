@@ -142,22 +142,22 @@ export function mount(root,host) {
       actor,verb,to:'rs-'+to,detail,ms:host.reducedMotion ? 0 : 1000,...extra
     })
     if (applied) {
-      if (!await cue('gpt','type','diff','Applied one-line repair.',{value:plus.trim()}) || rev !== revision) return
-      if (!await cue('qwen','fan','release','Checked all dependencies.',{targets:nodes.map(n=>'rs-'+n.id)}) || rev !== revision) return
-      await cue('qwen','check','check',passed+' checks passed. The wrong sprite still blocks release.')
+      if (!await cue('Odile','type','diff','Applied one-line repair.',{value:plus.trim()}) || rev !== revision) return
+      if (!await cue('Bruno','fan','release','Checked all dependencies.',{targets:nodes.map(n=>'rs-'+n.id)}) || rev !== revision) return
+      await cue('Bruno','check','check',passed+' checks passed. The wrong sprite still blocks release.')
     } else {
       inspect('release')
       const first = await Promise.all([
-        cue('claude','mark','row-'+fault,results[fault].detail),
-        cue('qwen','point','release',results.release.detail)
+        cue('Pim','mark','row-'+fault,results[fault].detail),
+        cue('Bruno','point','release',results.release.detail)
       ])
       if (!first.every(Boolean) || rev !== revision) return
       inspect('flight')
-      if (!await cue('claude','carry','flight',results.flight.detail,{from:'rs-release',value:'Flight blocked'}) || rev !== revision) return
+      if (!await cue('Pim','carry','flight',results.flight.detail,{from:'rs-release',value:'Flight blocked'}) || rev !== revision) return
       inspect(fault)
-      if (!await cue('claude','carry',fault,results[fault].detail,{from:'rs-flight',value:data.file.bindings[fault]}) || rev !== revision) return
-      if (!await cue('gpt','type','diff','Proposed a one-line repair.',{value:plus.trim()}) || rev !== revision) return
-      await cue('qwen','point','apply','Waiting for your repair choice.')
+      if (!await cue('Pim','carry',fault,results[fault].detail,{from:'rs-flight',value:data.file.bindings[fault]}) || rev !== revision) return
+      if (!await cue('Odile','type','diff','Proposed a one-line repair.',{value:plus.trim()}) || rev !== revision) return
+      await cue('Bruno','point','apply','Waiting for your repair choice.')
     }
   }
   panel.addEventListener('click',e=>{
