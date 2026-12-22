@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timeline · swarm-kit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+#desk{padding:16px 18px;overflow:hidden}
+.row{display:grid;grid-template-columns:92px 1fr 66px;gap:12px;align-items:center;height:33px;font-size:14px}
+.row>span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:#6b6453}
+.lane{position:relative;height:20px;background:#f1ebdc;border-radius:4px;overflow:hidden}
+.bar{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--c);min-width:2px}
+.row[data-path] .bar{box-shadow:inset 0 0 0 2.5px #17150f}.row[data-path]{font-weight:700}
+.numbers{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+.numbers b{display:block;font-size:25px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.row{grid-template-columns:70px 1fr 52px;gap:7px;font-size:12px}.numbers{grid-template-columns:1fr 1fr}}
+</style>
+<a class="back" href="../../">swarm-kit</a>
+<h1>Timeline</h1>
+<p>A made-up release with eleven steps. The steps only wait, but the scheduler, the order and the times are real. Outlined bars are the chain that led to the end. When there is room for every step, only shortening those makes the release faster.</p>
+<div class="tools"><button id="run">Run</button><label>At once <input type="range" id="limit" min="1" max="6" value="3"><output>3</output></label><label><input type="checkbox" id="slow" style="width:auto"> Slow tests</label></div>
+<main id="desk" class="box"></main>
+<div class="numbers"><div class="box"><b id="elapsed">0.0 s</b><small>elapsed</small></div><div class="box"><b id="busy">0.0 s</b><small>of work</small></div><div class="box"><b id="speed">1.0×</b><small>against one by one</small></div><div class="box"><b id="peak">0</b><small>most at once</small></div></div>
+<script type="module">
+import {createWorkflow, spans, measure, criticalPath} from '../../src/index.js'
+
+const $ = s => document.querySelector(s)
+const steps = [['checkout',300],['install',800,'checkout'],['lint',500,'install'],['types',700,'install'],['unit',900,'install'],['build',1000,'install'],['browser',1300,'build'],['size',250,'build'],['docs',600,'checkout'],['package',400,'build','docs'],['publish',350,'package','browser','unit','types','lint','size']]
+const tasks = steps.map(([id,ms,...needs]) => ({id,needs,run:({signal}) => new Promise(done => {
+  const timer = setTimeout(done,ms*(id === 'browser' && $('#slow').checked ? 2.2 : 1)); signal.addEventListener('abort',() => { clearTimeout(timer); done() },{once:true})
+})}))
+const colors = ['#ff7348','#389eff','#2ed6ab','#a383ff','#ffc255','#ff6fae']
+$('#desk').innerHTML = steps.map(([id],i) => `<div class="row" data-id="${id}" style="--c:${colors[i%6]}"><span>${id}</span><div class="lane"><div class="bar" hidden></div></div><span></span></div>`).join('')
+let flow, frame, pass = 0
+const seconds = ms => (ms/1000).toFixed(1)+' s'
+async function run() {
+  const mine = ++pass, events = [], began = performance.now()
+  flow?.cancel(); cancelAnimationFrame(frame)
+  document.querySelectorAll('.row').forEach(r => { delete r.dataset.path; r.lastChild.textContent = ''; r.querySelector('.bar').hidden = true })
+  flow = createWorkflow(tasks,{concurrency:+$('#limit').value})
+  const draw = final => {
+    const now = final ? Math.max(...events.map(e => e.ms)) : performance.now()-began, scale = Math.max(now,3600)
+    const live = final ? events : [...events,...spans(events).filter(s => s.status === 'running').map(s => ({id:s.id,status:'done',ms:now}))]
+    for (const s of spans(live)) {
+      const row = $(`[data-id=${s.id}]`), bar = row.querySelector('.bar')
+      bar.hidden = false; bar.style.left = s.start/scale*100+'%'; bar.style.width = (s.end-s.start)/scale*100+'%'; row.lastChild.textContent = seconds(s.end-s.start)
+    }
+    const {elapsed,busy,peak,speedup} = measure(live)
+    $('#elapsed').textContent = seconds(elapsed); $('#busy').textContent = seconds(busy); $('#speed').textContent = speedup.toFixed(1)+'×'; $('#peak').textContent = peak
+  }
+  const tick = () => { draw(false); frame = requestAnimationFrame(tick) }
+  frame = requestAnimationFrame(tick)
+  const {status} = await flow.run({},{onEvent:e => events.push(e)})
+  if (mine !== pass) return
+  cancelAnimationFrame(frame)
+  if (status !== 'done') return
+  draw(true); criticalPath(tasks,events).forEach(s => { $(`[data-id=${s.id}]`).dataset.path = '' })
+  document.body.dataset.done = pass
+}
+$('#limit').oninput = e => { $('output').textContent = e.target.value; run() }
+$('#slow').onchange = run
+$('#run').onclick = run
+run()
+</script>
+</html>

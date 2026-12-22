@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Site audit · swarm-kit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+#desk{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.levels{display:flex;flex-direction:column;gap:12px;min-height:420px}
+.level{display:grid;grid-template-columns:62px 1fr;gap:10px;align-items:start}
+.level small{padding-top:4px}
+.level div{display:flex;flex-wrap:wrap;gap:5px}
+.page{font:12px ui-monospace,monospace;padding:4px 7px;border-radius:5px;background:#efe8d8;border:1px solid transparent}
+.page[data-state=reading]{border-color:#17150f}.page[data-state=read]{background:#d9f2e2}.page[data-state=failed]{background:#a32632;color:#fff}.page[data-flag]{background:#ffe27a}
+ul{list-style:none;margin:0;padding:0}li{border-top:1px solid #ded6c4;padding:9px 0;font-size:14px;overflow-wrap:anywhere}li:first-child{border:0;padding-top:0}
+li b{display:block}
+@media(max-width:760px){#desk{grid-template-columns:minmax(0,1fr)}.level{grid-template-columns:1fr;gap:4px}}
+</style>
+<body class="wide">
+<a class="back" href="../../">swarm-kit</a>
+<h1>Site audit</h1>
+<p>A small invented site lives in this page, with a few faults planted in it. The crawler walks it link by link. The report comes from the crawl alone.</p>
+<div class="tools"><button id="again">Another site</button><label>Order <select id="order"><option value="breadth">Breadth first</option><option value="depth">Depth first</option></select></label><small id="state" role="status"></small></div>
+<main id="desk"><section class="box levels" id="map"></section><section class="box" data-target="report"><h2>findings</h2><ul></ul></section></main>
+<script type="module">
+import {createCrawler} from '../../src/index.js'
+import {makeSite, audit, home} from './model.mjs'
+
+const $ = s => document.querySelector(s), chips = new Map(), short = url => url.replace(home,'/')
+let seed = 1, stop
+async function run() {
+  stop?.abort()
+  const {signal} = stop = new AbortController(), {pages} = makeSite(seed)
+  $('#map').replaceChildren(); $('ul').replaceChildren(); chips.clear()
+  const crawler = createCrawler({strategy:$('#order').value,maxDepth:12,
+    // The waiting time of a pretend server.
+    async load(url) { await new Promise(done => setTimeout(done,60+url.length*37%115)); if (!pages.has(url)) throw new Error('404'); return pages.get(url) },
+    onEvent({type,url,depth}) {
+      if (signal.aborted) return
+      if (type === 'found') {
+        let level = $(`[data-depth="${depth}"]`)
+        if (!level) { level = document.createElement('div'); level.className = 'level'; level.dataset.depth = depth; level.innerHTML = `<small>${depth ? depth+(depth === 1 ? ' click' : ' clicks') : 'Start'}</small><div></div>`
+          const after = [...$('#map').children].find(l => +l.dataset.depth > depth); $('#map').insertBefore(level,after ?? null) }
+        const chip = document.createElement('span'); chip.className = 'page'; chip.textContent = short(url); level.lastChild.append(chip); chips.set(url,chip)
+      } else if (chips.has(url)) chips.get(url).dataset.state = type
+      $('#state').textContent = chips.size+' addresses found'
+    }})
+  const result = await crawler.run(home,{signal})
+  if (signal.aborted) return
+  const report = audit(result,[...pages.keys()])
+  const lines = [...report.broken.map(b => ['Broken link',`${short(b.url)}, linked from ${b.from.map(short).join(', ')}`]),...report.untitled.map(u => ['No title',short(u),u]),...report.deep.map(u => ['Hard to reach',`${short(u)}, ${result.pages.get(u).depth} clicks from the start`,u]),...report.alone.map(u => ['No link leads here',short(u)])]
+  $('ul').replaceChildren(...lines.map(([name,text,url]) => { const li = document.createElement('li'), b = document.createElement('b'); b.textContent = name; li.append(b,text); if (url) chips.get(url).dataset.flag = ''; return li }))
+  $('#state').textContent = `${result.pages.size} pages read, ${result.links.length} links, ${lines.length} findings`
+  document.body.dataset.done = seed
+}
+$('#again').onclick = () => { seed++; run() }
+$('#order').onchange = run
+run()
+</script>
+</body>
+</html>
