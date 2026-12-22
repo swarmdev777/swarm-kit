@@ -3,7 +3,7 @@
 const colors = ['#ff7348', '#389eff', '#2ed6ab', '#a383ff', '#ffc255']
 const pointer = 'M0 0 L3 18 L7 13 L11 21 L15 19 L11 11 L18 11 Z'
 
-export function createActors(layer, {root=layer.parentElement, cast={}, reducedMotion=false}={}) {
+export function createCursors(layer, {root=layer.parentElement, cast={}, reducedMotion=false}={}) {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d'), arrow = new Path2D(pointer)
   const oldEvents = layer.style.pointerEvents

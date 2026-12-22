@@ -1,10 +1,10 @@
-import {createActors} from './cursors.js'
+import {createCursors} from './cursors.js'
 
 // A stage plays one row of cues at a time. It never dispatches browser input.
 export function createSwarm(root, layer, options={}) {
   const life = new AbortController()
   const reducedMotion = options.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches
-  const overlay = createActors(layer, {root, cast:options.cast, reducedMotion})
+  const overlay = createCursors(layer, {root, cast:options.cast, reducedMotion})
   let turn = new AbortController()
   function revise() {
     turn.abort()
