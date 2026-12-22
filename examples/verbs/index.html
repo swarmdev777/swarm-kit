@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swarm-kit: verbs</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+#desk{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+#desk .box{height:128px}
+@media(max-width:700px){#desk{grid-template-columns:1fr 1fr}}
+</style>
+<h1>Verbs</h1>
+<p>These scripted cues share one pointer style. A carry moves between boxes. A failed step gets a red label.</p>
+<main id="desk">
+  <section class="box" data-target="point"><h2>point</h2></section>
+  <section class="box" data-target="mark"><h2>mark</h2></section>
+  <section class="box" data-target="type"><h2>type</h2></section>
+  <section class="box" data-target="check"><h2>check</h2></section>
+  <section class="box" data-target="fan"><h2>fan</h2></section>
+  <section class="box" data-target="from"><h2>carry, from</h2></section>
+  <section class="box" data-target="to"><h2>carry, to</h2></section>
+  <section class="box" data-target="fail"><h2>fail</h2></section>
+  <div id="layer" style="position:absolute;inset:0"></div>
+</main>
+<script type="module">
+import {createCursors} from '../../src/index.js'
+
+const cursors = createCursors(document.querySelector('#layer'))
+const scene = [
+  [{actor:'Pim', verb:'point', to:'point'}, {actor:'Odile', verb:'mark', to:'mark'}],
+  [{actor:'Bruno', verb:'type', to:'type', value:'hello'}, {actor:'Pim', verb:'check', to:'check'}],
+  [{actor:'Odile', verb:'fan', to:'fan'}, {actor:'Bruno', verb:'carry', from:'from', to:'to', value:'42'}],
+  [{actor:'Pim', verb:'fail', to:'fail', value:'failed'}]
+]
+while (true) {
+  for (const step of scene) await Promise.all(step.map(cue => cursors.play({...cue, ms:1300})))
+  // Hidden tabs and reduced motion end every cue at once, so always rest here.
+  await new Promise(done => setTimeout(done, 700))
+}
+</script>
+</html>

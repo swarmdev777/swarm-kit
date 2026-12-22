@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swarm-kit: starter</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<h1>Starter</h1>
+<p>One cursor counts, one adds, one compares. Copy this file and change the tasks.</p>
+<main id="desk" style="display:grid;grid-template-columns:repeat(3,1fr);gap:18px">
+  <section class="box" data-target="list"><h2>orders</h2>12, 7, 30, 4, 19</section>
+  <section class="box" data-target="sums"><h2>notes</h2><output id="notes"></output></section>
+  <section class="box" data-target="answer"><h2>average</h2><output id="answer"></output></section>
+</main>
+<script type="module">
+import {createCrew} from '../../src/index.js'
+
+const crew = createCrew('#desk', [
+  {id:'count', actor:'Pim',   at:'list', to:'sums', run:({input}) => input.length},
+  {id:'total', actor:'Odile', at:'list', to:'sums', run:({input}) => input.reduce((a, b) => a + b)},
+  {id:'average', actor:'Bruno', needs:['count', 'total'], at:'sums', to:'answer',
+    run:({deps}) => deps.total / deps.count}
+])
+
+const orders = [12, 7, 30, 4, 19]
+const {values} = await crew.run({count:orders, total:orders})
+document.querySelector('#notes').textContent = `${values.count} orders, ${values.total} in total`
+document.querySelector('#answer').textContent = values.average
+</script>
+</html>
