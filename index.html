@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swarm-kit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff7348' d='M4 1l17 12-7 .5 4 7.500-4 2-4-8-4.500 5z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1180px;padding:44px 24px 60px;background:#0b101b;color:#eaf1fb;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
+h1{font-size:clamp(38px,6vw,62px);letter-spacing:-.05em;line-height:1;margin:0 0 14px}
+header p{max-width:600px;margin:0 0 34px;color:#b3c4dd;font-size:18px}
+a{color:#bcd6ff}
+video{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;margin-bottom:18px;background:#f3efe6}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.big a{display:block;text-decoration:none;color:inherit;border:1px solid #26344b;border-radius:10px;overflow:hidden;background:#111a28}
+.big a:hover{border-color:#7fa9e8}
+.big img{display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;object-position:top}
+.big div{padding:13px 16px 15px;color:#a9bcd8;font-size:15px}
+.big b{display:block;color:#fff;font-size:18px;letter-spacing:-.01em}
+h2{font-size:22px;letter-spacing:-.02em;margin:42px 0 8px}
+ul{margin:0;padding:0;list-style:none}
+li{padding:11px 0;border-top:1px solid #1f2b40;color:#a9bcd8}
+li a{display:inline-block;min-width:130px;font-weight:650;text-decoration:none}
+:focus-visible{outline:2px solid #6eb1ff;outline-offset:3px}
+@media(max-width:700px){.big{grid-template-columns:1fr}li a{display:block}}
+</style>
+<header>
+  <h1>swarm-kit</h1>
+  <p>Run small tasks together and show each one at work. Everything below runs in this tab. No model is called.</p>
+</header>
+<main>
+  <video src="docs/media/demo.mp4" poster="docs/media/demo.png" controls muted loop playsinline preload="metadata" aria-label="A one minute tour of the examples, without sound"></video>
+  <div class="big">
+    <a href="examples/incident/"><img src="docs/media/incident.png" alt="Charts of seven services, a list of releases and new errors"><div><b>Incident</b>Seven services slow down. Find the release that did it.</div></a>
+    <a href="examples/inbox/"><img src="docs/media/inbox.png" alt="Messages sorted into four teams"><div><b>Inbox</b>Three readers share one queue and urgent mail goes first.</div></a>
+    <a href="examples/ledger/"><img src="docs/media/ledger.png" alt="Invoices and payments side by side"><div><b>Ledger</b>Match payments to invoices, then change an amount.</div></a>
+    <a href="examples/audit/"><img src="docs/media/audit.png" alt="A map of pages by distance from the start"><div><b>Site audit</b>A crawl that ends in a report.</div></a>
+    <a href="examples/timeline/"><img src="docs/media/timeline.png" alt="Bars for eleven steps of a release"><div><b>Timeline</b>See what held the run up.</div></a>
+    <a href="examples/signals/"><img src="docs/media/signals.png" alt="Eight price cards and a list of findings"><div><b>Signals</b>Rules watch a generated market.</div></a>
+    <a href="examples/review/"><img src="docs/media/review.png" alt="A code review with failing tests and a seek probe"><div><b>Review</b>Break a binary search with your own timestamps, then fix it.</div></a>
+    <a href="examples/graph/"><img src="docs/media/graph.png" alt="Six connected boxes with hashes"><div><b>Build graph</b>Edit one file. Only what depends on it runs again.</div></a>
+  </div>
+  <h2>More examples</h2>
+  <ul>
+    <li><a href="examples/check/">Page check</a>Size, contrast and alt text of a page while you edit it.</li>
+    <li><a href="examples/studio/">Studio</a>A brief becomes a page with a calendar file.</li>
+    <li><a href="examples/rescue/">Rescue</a>Find the broken link in a release and export the patch.</li>
+    <li><a href="examples/race/">Race</a>Three ways to remove duplicates, timed in your browser.</li>
+    <li><a href="examples/verbs/">Verbs</a>Everything a cursor can do.</li>
+    <li><a href="examples/starter/">Starter</a>The smallest complete page.</li>
+    <li><a href="examples/cli/release.mjs">Command line</a>A task file for <code>npx swarm-kit run</code>.</li>
+  </ul>
+  <h2>Read</h2>
+  <ul><li><a href="docs/README.md">Documentation</a>Guides and reference, in Markdown.</li></ul>
+</main>
+</html>
