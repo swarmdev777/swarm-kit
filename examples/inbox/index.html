@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inbox · swarm-kit</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+#desk{position:relative;display:grid;grid-template-columns:1.25fr repeat(4,1fr);gap:12px;align-items:start}
+.col{border-top:3px solid #17150f;padding-top:9px;min-height:420px}
+.col h2{font-size:15px;margin:0 0 10px;display:flex;justify-content:space-between}
+.col h2 span{font-weight:500;color:#6b6453}
+article{background:#fffdf8;border:1px solid #cfc7b4;border-radius:8px;padding:9px 11px;margin-bottom:8px;font-size:13.5px;line-height:1.38}
+article header{display:flex;justify-content:space-between;font-weight:650;margin-bottom:2px}
+article p{margin:0}article i{display:block;margin-top:6px;padding-top:6px;border-top:1px dashed #cfc7b4;color:#6b6453;font-style:normal}
+article[data-hot]{border-color:#a32632;border-width:2px;padding:8px 10px}article[data-hot] header::after{content:'urgent';color:#a32632}
+article[data-copy]{opacity:.55}article[data-copy] header::after{content:'copy';font-weight:500}
+article[data-work]{background:#fff3c4}
+#layer{position:absolute;inset:0;pointer-events:none}
+@media(max-width:860px){#desk{grid-template-columns:1fr 1fr}.col{min-height:80px}.col:first-child{grid-column:1/-1}}
+</style>
+<body class="wide">
+<a class="back" href="../../">swarm-kit</a>
+<h1>Inbox</h1>
+<p>Twelve invented messages, three readers. Urgent mail jumps the queue, copies are recognised, and each message lands with a team and a first reply. The sorting is word rules, not a model.</p>
+<div class="tools"><button id="again">New inbox</button><button class="plain" id="pause">Pause</button><label>Readers <input type="range" id="readers" min="1" max="4" value="3"><output>3</output></label><small role="status" id="state"></small></div>
+<main id="desk"></main>
+<script type="module">
+import {createQueue, createStage} from '../../src/index.js'
+import {makeInbox, teams, route, isUrgent, findCopy, answer} from './model.mjs'
+
+const $ = s => document.querySelector(s), names = ['Pim','Odile','Bruno','Nell']
+let seed = 1, queue, stage, epoch = 0
+function column(id, title) { return `<section class="col" data-target="${id}"><h2>${title}<span>0</span></h2><div></div></section>` }
+const count = () => document.querySelectorAll('.col').forEach(c => { c.querySelector('h2 span').textContent = c.querySelectorAll('article').length })
+async function start() {
+  const mine = ++epoch
+  stage?.destroy(); queue?.clear()
+  $('#desk').innerHTML = column('new','New')+Object.keys(teams).map(t => column(t,t[0].toUpperCase()+t.slice(1))).join('')+'<div id="layer"></div>'
+  stage = createStage($('#desk'),$('#layer'))
+  const mails = makeInbox(seed), read = [], free = [...names]
+  $('#pause').textContent = 'Pause'
+  for (const mail of mails) {
+    const card = document.createElement('article'), head = document.createElement('header'), text = document.createElement('p')
+    head.textContent = mail.from; text.textContent = mail.text
+    card.id = mail.id; card.dataset.target = mail.id; card.append(head,text); $('[data-target=new] div').append(card)
+  }
+  count()
+  const began = performance.now()
+  queue = createQueue({concurrency:+$('#readers').value,async work(mail) {
+    const actor = free.shift(), card = document.getElementById(mail.id)
+    try {
+      card.dataset.work = ''
+      await stage.cue({actor,verb:'type',to:mail.id,ms:650})
+      const copy = findCopy(mail,read), team = copy ? route(copy.text) : route(mail.text)
+      read.push(mail)
+      await stage.cue({actor,verb:'carry',from:mail.id,to:team,value:copy ? 'copy' : team,ms:800})
+      if (mine !== epoch) return
+      delete card.dataset.work
+      if (copy) card.dataset.copy = ''; else if (isUrgent(mail.text)) card.dataset.hot = ''
+      const note = document.createElement('i'); note.textContent = copy ? 'Same as '+copy.from+"'s message" : answer(mail,team)
+      card.append(note); $(`[data-target=${team}] div`).prepend(card); count()
+    } finally { free.push(actor) }
+  }})
+  const jobs = mails.map(mail => queue.add(mail,{priority:isUrgent(mail.text) ? 1 : 0}))
+  $('#state').textContent = 'Sorting'
+  await Promise.allSettled(jobs)
+  if (mine === epoch) $('#state').textContent = `${mails.length} sorted in ${((performance.now()-began)/1000).toFixed(1)} s, paced so that you can follow`
+}
+$('#again').onclick = () => { seed++; start() }
+$('#pause').onclick = () => { if (queue.paused) queue.resume(); else queue.pause(); $('#pause').textContent = queue.paused ? 'Continue' : 'Pause' }
+$('#readers').oninput = e => { $('output').textContent = e.target.value }
+$('#readers').onchange = start
+start()
+</script>
+</body>
+</html>
