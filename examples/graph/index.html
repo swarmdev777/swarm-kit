@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>swarm-kit: build graph</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css">
+<style>
+#desk{display:grid;grid-template-columns:repeat(3,1fr);gap:46px 60px;align-items:center;margin-bottom:22px}
+#desk svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#desk .box{position:relative;grid-column:var(--c);grid-row:var(--r)}
+.hash{display:block;font:600 21px ui-monospace,monospace;margin-top:9px;min-height:1.4em}
+.box[data-state=done]{background:#d9f2e2}.box[data-state=failed]{background:#ffd9d6}.box[data-state=blocked]{opacity:.45}
+.box[data-state=reused]{border-style:dashed}
+.state{float:right;font-weight:400}
+@media(max-width:700px){#desk{gap:26px 14px}.hash{font-size:15px}.state{float:none;display:block;margin-top:5px}.box{padding:9px}}
+</style>
+<h1>Build graph</h1>
+<p>Each box hashes its own text together with the hashes it depends on. Edit one file: only the boxes after it work again. Empty a file and its build fails.</p>
+<main id="desk"></main>
+<button>Rebuild all</button>
+<script type="module">
+import {createCrew} from '../../src/index.js'
+
+const desk = document.querySelector('#desk')
+const nodes = [
+  {id:'styles', actor:'Pim', col:1, row:1, text:'body{color:plum}'},
+  {id:'script', actor:'Odile', col:1, row:2, text:'open(door)'},
+  {id:'words', actor:'Bruno', col:1, row:3, text:'Hello, moths'},
+  {id:'bundle', actor:'Odile', col:2, row:1, needs:['styles','script']},
+  {id:'pages', actor:'Bruno', col:2, row:3, needs:['script','words']},
+  {id:'release', actor:'Pim', col:3, row:2, needs:['bundle','pages']}
+]
+desk.innerHTML = '<svg aria-hidden="true"></svg>' + nodes.map(n => `<section class="box" data-target="${n.id}" style="--c:${n.col};--r:${n.row}">
+  <h2>${n.id}<span class="state"></span></h2>${n.text ? `<input id="${n.id}" value="${n.text}" aria-label="${n.id}" spellcheck="false">` : ''}<output class="hash"></output></section>`).join('')
+const box = id => desk.querySelector(`[data-target=${id}]`)
+
+function wires() {
+  const from = desk.getBoundingClientRect()
+  desk.querySelector('svg').innerHTML = nodes.flatMap(n => (n.needs ?? []).map(need => {
+    const a = box(need).getBoundingClientRect(), b = box(n.id).getBoundingClientRect()
+    const x = a.right-from.left, y = a.top+a.height/2-from.top, u = b.left-from.left, v = b.top+b.height/2-from.top, m = (x+u)/2
+    return `<path d="M${x} ${y}C${m} ${y} ${m} ${v} ${u} ${v}" fill="none" stroke="#17150f" stroke-width="1.5"/>`
+  })).join('')
+}
+new ResizeObserver(wires).observe(desk)
+
+async function hash(text) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))
+  return [...new Uint8Array(bytes)].slice(0,4).map(b => b.toString(16).padStart(2,'0')).join('')
+}
+const crew = createCrew(desk, nodes.map(({id, actor, needs, text}) => ({
+  id, actor, needs, at:id, to:nodes.find(n => n.needs?.includes(id))?.id, verb:needs ? 'check' : 'type',
+  run({input, deps}) {
+    if (text && !input) throw new Error('empty file')
+    return hash([input, ...Object.values(deps)].join('\n'))
+  }
+})), {pace:.5, onEvent({id, status, value, error}) {
+  box(id).dataset.state = status
+  box(id).querySelector('.state').textContent = status
+  if (status !== 'running') box(id).querySelector('.hash').textContent = value ?? error?.message ?? ''
+}})
+
+const run = force => crew.run(Object.fromEntries([...desk.querySelectorAll('input')].map(el => [el.id, el.value])), {force})
+let timer
+desk.oninput = () => { clearTimeout(timer); timer = setTimeout(run, 300) }
+document.querySelector('button').onclick = () => run(true)
+run()
+</script>
+</html>

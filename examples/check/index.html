@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page check · swarm-kit</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff7348' d='M4 1l17 12-7 .5 4 7.500-4 2-4-8-4.500 5z'/%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3efe6;color:#17150f;font:16px/1.45 system-ui,sans-serif}
+header,main,footer{max-width:1180px;margin:auto;padding:0 24px}
+header{padding-top:36px}
+h1{font:750 clamp(34px,5vw,54px)/1 system-ui,sans-serif;letter-spacing:-.05em;margin:0}
+header p{max-width:560px;margin:14px 0 24px;font-size:18px}
+main{display:grid;grid-template-columns:1.1fr 1fr;gap:18px}
+.box{background:#fffdf8;border:1.5px solid #17150f;border-radius:10px;padding:14px;min-width:0}
+.box h2{font:600 13px/1 ui-monospace,monospace;margin:0 0 10px;color:#6b6453}
+textarea{width:100%;height:232px;border:0;outline:0;resize:none;background:none;color:inherit;font:13px/1.55 ui-monospace,monospace}
+iframe{width:100%;height:232px;border:0;display:block;border-radius:5px}
+.checks{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.checks b,.verdict b{display:block;font-size:25px;letter-spacing:-.02em;line-height:1.15;min-height:1.15em}
+.checks span{display:block;min-height:1.45em}
+.checks span{color:#6b6453;font-size:14px}
+.verdict{grid-column:1/-1;display:flex;gap:18px;align-items:center;justify-content:space-between;background:#17150f;color:#f3efe6}
+.verdict.good{background:#0d5c43}.verdict.bad{background:#a32632}
+#time{font:13px/1.5 ui-monospace,monospace;text-align:right;white-space:pre-line}
+form{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+label{display:flex;gap:8px;align-items:center}
+input[type=color]{width:38px;height:30px;padding:0;border:1.5px solid #17150f;border-radius:6px;background:none}
+input[type=range]{width:150px;accent-color:#17150f}
+button{font:600 15px system-ui;padding:9px 15px;border-radius:7px;border:1.5px solid #17150f;background:none;color:inherit;cursor:pointer}
+button.go{background:#17150f;color:#f3efe6}
+:focus-visible{outline:3px solid #389eff;outline-offset:2px}
+footer{padding-block:26px 40px;color:#6b6453;font-size:14px}
+@media(max-width:700px){main{grid-template-columns:1fr}.checks{grid-template-columns:1fr;gap:10px}.verdict{display:block}#time{text-align:left;margin-top:8px}textarea,iframe{height:170px}}
+</style>
+<header>
+  <h1>Page check</h1>
+  <p>Three checks run on the page below while you edit it. The pace sets how long each one stays on screen.</p>
+</header>
+<main id="desk">
+  <section class="box" data-target="source"><h2>page.html, edit it</h2><textarea spellcheck="false" aria-label="Page source"></textarea></section>
+  <section class="box" data-target="page"><h2>Preview</h2><iframe sandbox title="Preview"></iframe></section>
+  <form>
+    <label>Text <input type="color" name="ink" value="#6d6a86"></label>
+    <label>Background <input type="color" name="paper" value="#efeaff"></label>
+    <label>Pace <input type="range" name="pace" min="0" max="1" step=".05" value=".6"><output>0.6</output></label>
+    <button type="submit" class="go">Run again</button>
+    <button type="button" id="clear">Delete the page</button>
+  </form>
+  <div class="checks">
+    <section class="box" data-target="weight"><h2>weight</h2><b></b><span></span></section>
+    <section class="box" data-target="contrast"><h2>contrast</h2><b></b><span></span></section>
+    <section class="box" data-target="images"><h2>images</h2><b></b><span></span></section>
+  </div>
+  <section class="box verdict" data-target="verdict" aria-live="polite"><b></b><div id="time"></div></section>
+</main>
+<footer>Everything runs in this tab. No model is called and nothing is uploaded.</footer>
+<script type="module">
+import {createCrew} from '../../src/index.js'
+
+const sample = `<h1>Moth Radio</h1>
+<p>Late shows for people who
+leave the porch light on.</p>
+<img alt="A moth" width="96" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 24'%3E%3Cpath fill='%23805ad5' d='M20 6 2 1l6 19 12-6 12 6 6-19z'/%3E%3C/svg%3E">
+<img width="60" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ccircle cx='10' cy='10' r='8' fill='%23f6ad55'/%3E%3C/svg%3E">
+<p>Tonight at 02:00.</p>`
+const $ = s => document.querySelector(s), form = $('form'), text = $('textarea')
+text.value = sample
+
+const light = hex => hex.slice(1).match(/../g).map(h => parseInt(h,16)/255)
+  .map(c => c <= .04045 ? c/12.92 : ((c+.055)/1.055)**2.4)
+  .reduce((sum,c,i) => sum + c*[.2126,.7152,.0722][i],0)
+
+const crew = createCrew('#desk', [
+  {id:'weight', actor:'Pim', at:'source', to:'weight', say:v => v+' B', async run({input}) {
+    if (!input.trim()) throw new Error('There is no page')
+    const zipped = new Blob([input]).stream().pipeThrough(new CompressionStream('gzip'))
+    return (await new Response(zipped).arrayBuffer()).byteLength
+  }},
+  {id:'contrast', actor:'Odile', at:'page', to:'contrast', verb:'check', say:v => v.toFixed(1)+' : 1', run({input}) {
+    const [a,b] = input.split(' ').map(light).sort((x,y) => y-x)
+    return (a+.05)/(b+.05)
+  }},
+  {id:'images', actor:'Bruno', at:'page', to:'images', verb:'point', say:v => v.missing+' missing', run({input}) {
+    const all = [...new DOMParser().parseFromString(input,'text/html').images]
+    return {all:all.length, missing:all.filter(i => !i.hasAttribute('alt')).length}
+  }},
+  {id:'verdict', actor:'Pim', needs:['weight','contrast','images'], at:'verdict', verb:'check', run({deps}) {
+    return [deps.weight > 14336 && 'too heavy', deps.contrast < 4.5 && 'text too faint',
+      deps.images.missing && 'image without alt text'].filter(Boolean)
+  }}
+], {pace:+form.pace.value, onEvent:({id,status,value,error}) => {
+  if (id === 'verdict') return
+  if (status === 'running') show(id,'…','')
+  if (status === 'failed') show(id,'Failed',error.message)
+  if (status === 'done') show(id,...cards[id](value))
+}})
+const cards = {
+  weight:v => [v+' bytes','gzipped, limit 14,336'],
+  contrast:v => [v.toFixed(2)+' : 1','needs 4.5 : 1'],
+  images:v => [!v.all ? 'No images' : v.missing ? v.missing+' of '+v.all+' without alt' : 'All '+v.all+' described','alt text']
+}
+
+function show(id, title, note) {
+  $(`[data-target=${id}] b`).textContent = title
+  const span = $(`[data-target=${id}] span`)
+  if (span) span.textContent = note
+}
+async function run(force=false) {
+  const {ink,paper} = Object.fromEntries(new FormData(form)), html = text.value
+  $('iframe').srcdoc = `<body style="margin:0;padding:18px;font:17px/1.4 system-ui;color:${ink};background:${paper}">${html}`
+  $('.verdict').className = 'box verdict'
+  show('verdict','Checking')
+  $('#time').textContent = ''
+  const {status,values:v,states,events,work} = await crew.run({weight:html, images:html, contrast:ink+' '+paper},{force})
+  if (status === 'cancelled') return
+  const issues = v.verdict
+  $('.verdict').classList.add(issues && !issues.length ? 'good' : 'bad')
+  show('verdict',!issues ? 'No verdict: a check failed' : issues.length ? 'Not yet: '+issues.join(', ') : 'Ship it')
+  const real = Object.values(work).reduce((a,b) => a+b,0), total = events.at(-1).ms
+  const again = Object.keys(states).filter(id => states[id] === 'reused')
+  $('#time').textContent = `work ${real.toFixed(1)} ms, on screen ${(total/1000).toFixed(1)} s` +
+    (again.length ? `\nreused ${again.join(', ')}` : '')
+}
+let timer
+const later = () => { clearTimeout(timer); timer = setTimeout(run,250) }
+text.oninput = later
+form.ink.oninput = form.paper.oninput = later
+form.pace.oninput = () => { crew.pace = +form.pace.value; $('output').textContent = crew.pace }
+form.onsubmit = e => { e.preventDefault(); run(true) }
+$('#clear').onclick = () => { text.value = text.value ? '' : sample; $('#clear').textContent = text.value ? 'Delete the page' : 'Bring it back'; run() }
+run()
+</script>
+</html>
