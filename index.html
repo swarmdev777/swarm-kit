@@ -2,13 +2,15 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>swarm-kit</title>
+<title>swarm-kit · 14 examples</title>
+<meta name="description" content="Run parallel JavaScript tasks and follow the results with named cursors. Try 14 local examples.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23ff7348' d='M4 1l17 12-7 .5 4 7.500-4 2-4-8-4.500 5z'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box}
 body{margin:0 auto;max-width:1180px;padding:44px 24px 60px;background:#0b101b;color:#eaf1fb;font:16px/1.5 system-ui,sans-serif;color-scheme:dark}
 h1{font-size:clamp(38px,6vw,62px);letter-spacing:-.05em;line-height:1;margin:0 0 14px}
-header p{max-width:600px;margin:0 0 34px;color:#b3c4dd;font-size:18px}
+header nav{display:flex;gap:18px;margin:0 0 25px;font-size:15px}
+header p{max-width:600px;margin:0 0 14px;color:#b3c4dd;font-size:18px}
 a{color:#bcd6ff}
 video{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;margin-bottom:18px;background:#f3efe6}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:18px}
@@ -26,11 +28,13 @@ li a{display:inline-block;min-width:130px;font-weight:650;text-decoration:none}
 </style>
 <header>
   <h1>swarm-kit</h1>
-  <p>Run small tasks together and show each one at work. Everything below runs in this tab. No model is called.</p>
+  <p>Run small tasks together and show each one at work. The examples run locally with no model calls.</p>
+  <nav aria-label="Project"><a href="https://swarmit.click/">Swarm It ↗</a><a href="https://github.com/swarmdev777/swarm-kit">GitHub ↗</a><a href="#examples">Examples ↓</a></nav>
 </header>
 <main>
-  <video src="docs/media/demo.mp4" poster="docs/media/demo.png" controls muted loop playsinline preload="metadata" aria-label="A one minute tour of the examples, without sound"></video>
-  <div class="big">
+  <p>The video and screenshots show the 0.4 renderer. Open an example to try the 0.5 overlay.</p>
+  <video src="docs/media/demo.mp4" poster="docs/media/demo.png" controls muted loop playsinline preload="metadata" aria-label="One minute tour of the 0.4 examples, without sound"></video>
+  <div class="big" id="examples">
     <a href="examples/incident/"><img src="docs/media/incident.png" alt="Charts of seven services, a list of releases and new errors"><div><b>Incident</b>Seven services slow down. Find the release that did it.</div></a>
     <a href="examples/inbox/"><img src="docs/media/inbox.png" alt="Messages sorted into four teams"><div><b>Inbox</b>Three readers share one queue and urgent mail goes first.</div></a>
     <a href="examples/ledger/"><img src="docs/media/ledger.png" alt="Invoices and payments side by side"><div><b>Ledger</b>Match payments to invoices, then change an amount.</div></a>
@@ -48,7 +52,7 @@ li a{display:inline-block;min-width:130px;font-weight:650;text-decoration:none}
     <li><a href="examples/race/">Race</a>Three ways to remove duplicates, timed in your browser.</li>
     <li><a href="examples/verbs/">Verbs</a>Everything a cursor can do.</li>
     <li><a href="examples/starter/">Starter</a>The smallest complete page.</li>
-    <li><a href="examples/cli/release.mjs">Command line</a>A task file for <code>npx swarm-kit run</code>.</li>
+    <li><a href="examples/cli/release.mjs">Command line</a>A task file for <code>node bin/swarm-kit.mjs run</code>.</li>
   </ul>
   <h2>Read</h2>
   <ul><li><a href="docs/README.md">Documentation</a>Guides and reference, in Markdown.</li></ul>

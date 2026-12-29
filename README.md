@@ -1,54 +1,93 @@
+<p align="center">
+  <a href="https://swarmit.click/"><img src="docs/media/swarm-kit.jpg" alt="swarm-kit by Swarm It" width="100%"></a>
+</p>
+
 <h1 align="center">swarm-kit</h1>
 
-<p align="center">Run small tasks together. Show each one at work.</p>
+<p align="center"><strong>Run tasks in parallel. Watch the results move across your page.</strong></p>
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
-  <a href="#demos">Demos</a> ·
-  <a href="docs/README.md">Documentation</a> ·
+  <a href="#demos">14 examples</a> ·
+  <a href="docs/README.md">Docs</a> ·
   <a href="docs/guides/recipes.md">Recipes</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="https://swarmit.click/">Swarm It ↗</a>
 </p>
 
-<p align="center"><a href="docs/media/demo.mp4"><img src="docs/media/demo.gif" alt="Named cursors search generated telemetry for a bad release, sort an inbox and match payments. Then the same scheduler runs in a terminal" width="820"></a></p>
+Give each JavaScript function a name, a target on the page and the tasks it depends on.
+The scheduler runs independent work together. Each cursor carries a result to its next target
+or marks the step that failed.
 
-<p align="center"><a href="docs/media/demo.mp4"><b>▶ Watch the one minute tour</b></a></p>
+**Version 0.5** uses a small canvas overlay with one pointer per actor. The example crawler
+reads one page at a time. The scheduler can still run independent tasks concurrently.
 
-swarm-kit is a set of small JavaScript modules for pages where several things happen at once. A scheduler runs your tasks in the right order. Named cursors show what each task is really doing: they work on their target while it runs, carry the actual result to where it belongs, and show a red cross when it fails.
+<p align="center"><a href="docs/media/demo.mp4"><img src="docs/media/demo.gif" alt="Cursors trace a release incident, route messages and reconcile a ledger before the scheduler runs in a terminal." width="820"></a></p>
 
-- **One graph, many hands.** Dependencies, limits, cancelling, and reuse of what did not change.
-- **Bring your own work.** A task is a function: a fetch, a worker, [a model call](docs/guides/models.md).
-- **Plans as data.** Let a file or a model write the steps. They can only use tools you registered.
-- **Everything around it.** Queue, retry, rate limit, crawler, search, stream rules, record and replay.
-- **Small.** No dependencies and no build step. Most modules also run in Node.
+<p align="center"><a href="docs/media/demo.mp4">Watch the one-minute tour</a></p>
+
+<p align="center"><em>The tour, screenshots and GIFs show the 0.4 renderer. The current kit uses the simpler 0.5 overlay.</em></p>
+
+<p align="center"><a href="#quick-start">Run the current examples</a></p>
+
+- Cancel a run, change an input and reuse results from unaffected tasks.
+- Set concurrency limits and retries, then see the longest chain in a [trace](docs/api/trace.md).
+- Run the scheduler in Node or add cursors to an existing page. No runtime dependencies or build step.
+- Connect your own [model adapter](docs/guides/models.md) if you want one. The included examples run offline.
+
+**Hosted demos** · [Research desk](https://swarmit.click/?job=crawl) · [Pulse](https://swarmit.click/?job=pulse&swarm=1) · [Code review](https://swarmit.click/?job=review&tour=1)
+
+The hosted site uses a separate renderer, simulated agents, a shared research service and a live market feed.
+This repository contains the standalone toolkit and examples using local data.
 
 ## Quick start
 
+With Node 20+ and Python 3 installed, run
+
 ```sh
-npm start    # Python 3, then open http://127.0.0.1:8898
+git clone https://github.com/swarmdev777/swarm-kit.git
+cd swarm-kit
+npm start
 ```
 
+Open the [gallery](http://127.0.0.1:8898/) or the [starter](http://127.0.0.1:8898/examples/starter/).
+Two tasks count and add the orders independently. A third waits for both and displays **14.4**.
+
+To try it on your own page, save the following as `try.html` beside `index.html` and
+open [the result](http://127.0.0.1:8898/try.html).
+
 ```html
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order average · swarm-kit</title>
+<link rel="icon" href="data:,">
 <main id="desk">
-  <p data-target="log">Build log</p>
-  <p data-target="answer">Answer</p>
+  <p data-target="orders">Orders: 12, 7, 30, 4, 19</p>
+  <p data-target="summary">Count and total</p>
+  <output data-target="average">Calculating…</output>
 </main>
 <script type="module">
 import {createCrew} from './src/index.js'
 
 const crew = createCrew('#desk', [
-  {id:'read', actor:'Pim', at:'log', to:'answer', say:lines => lines.length + ' lines',
-    run:async ({input, signal}) => (await (await fetch(input, {signal})).text()).split('\n')},
-  {id:'errors', actor:'Odile', needs:['read'], at:'answer', verb:'check',
-    run:({deps}) => deps.read.filter(line => line.includes('ERROR')).length}
+  {id: 'count', actor: 'Pim', at: 'orders', to: 'summary',
+    run: ({input}) => input.length},
+  {id: 'total', actor: 'Odile', at: 'orders', to: 'summary',
+    run: ({input}) => input.reduce((a, b) => a + b, 0)},
+  {id: 'average', actor: 'Bruno', needs: ['count', 'total'],
+    at: 'summary', to: 'average', run: ({deps}) => deps.total / deps.count}
 ])
 
-const {status, values} = await crew.run({read:'/build.log'})
-if (status === 'done') console.log(values.errors, 'errors')
+const orders = [12, 7, 30, 4, 19]
+const {values} = await crew.run({count: orders, total: orders})
+document.querySelector('output').textContent = 'Average: ' + values.average
 </script>
+</html>
 ```
 
-Change an input and call `run` again: the old pass is cancelled, and unchanged tasks keep their results. The same tasks run without a page:
+Change an input and call `run` again to cancel the previous pass and reuse unchanged results.
+You can also run a workflow from the terminal.
 
 ```console
 $ node bin/swarm-kit.mjs run examples/cli/release.mjs
@@ -67,7 +106,7 @@ longest chain: tests > release
 
 ## Demos
 
-All of them work offline on invented data, and none calls a model. [What is real and what is staged](docs/examples.md) in each one is written down.
+Each example uses generated or local inputs. [See what each example computes](docs/examples.md).
 
 ### [Incident](examples/incident/index.html)
 
@@ -137,7 +176,7 @@ graph LR
 | [Trace](docs/api/trace.md) | Spans, longest chain, text and Mermaid output | ✓ |
 | [Limits](docs/api/limits.md) | Retry, timeout, rate limit | ✓ |
 | [Bus](docs/api/bus.md) | Messages by topic | ✓ |
-| [Crawler](docs/api/crawler.md) | Budgets, limits per host, robots.txt rules | ✓ |
+| [Crawler](docs/api/crawler.md) | Sequential reads, page budgets, robots.txt helper | ✓ |
 | [Memory](docs/api/memory.md) | Full-text search with BM25 | ✓ |
 | [Screen](docs/api/screen.md) | Rules over many live streams | ✓ |
 | [Tape](docs/api/tape.md) | Record a run and play it back | ✓ |

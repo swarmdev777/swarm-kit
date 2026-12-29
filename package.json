@@ -1,8 +1,8 @@
 {
   "name": "swarm-kit",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
-  "description": "Run small tasks together and show each one at work: scheduler, cursors, queue, plans, crawler, search and stream rules.",
+  "description": "Run parallel JavaScript tasks and visualize their handoffs with named cursors in the browser.",
   "license": "MIT",
   "keywords": [
     "workflow",
@@ -52,5 +52,13 @@
   },
   "bin": {
     "swarm-kit": "bin/swarm-kit.mjs"
+  },
+  "homepage": "https://swarmit.click/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/swarmdev777/swarm-kit.git"
+  },
+  "bugs": {
+    "url": "https://github.com/swarmdev777/swarm-kit/issues"
   }
 }

@@ -13,6 +13,15 @@ const narrow = async page => {
 const ink = `[...document.querySelectorAll('canvas[aria-hidden=true]')].some(c => c.width && c.getContext('2d').getImageData(0,0,c.width,c.height).data.some(v => v))`
 
 const cases = {
+  async readme(page, url) {
+    const source = await (await fetch(url+'README.md')).text()
+    const example = source.split('```html\n')[1]?.split('```')[0]
+    assert.ok(example, 'Missing README example')
+    await page.go(url)
+    await page.evaluate(`document.open(); document.write(${JSON.stringify(example)}); document.close()`)
+    await page.until(`${text('output')} === 'Average: 14.4'`)
+    await narrow(page)
+  },
   async gallery(page, url) {
     await page.go(url)
     const links = await page.evaluate(`[...document.querySelectorAll('a[href^="examples/"]')].map(a => a.href)`)
@@ -144,6 +153,31 @@ const cases = {
     await narrow(page)
   },
   // Things the unit tests cannot see: the overlay itself.
+  async pointer(page, url) {
+    await page.go(url+'examples/starter/')
+    await page.until(text('#answer'))
+    const result=await page.evaluate(`(async()=>{
+      const {createCursors} = await import('/src/index.js')
+      const layer=document.createElement('div'), root=document.querySelector('#desk')
+      layer.style.cssText='position:absolute;inset:0'
+      root.append(layer)
+      const cursors=createCursors(layer)
+      const signal=new AbortController(), move={actor:'reader',from:'list',to:'answer',verb:'carry',ms:2000}
+      const a=cursors.play(move,signal.signal)
+      const b=cursors.play({...move,actor:'marker',verb:'mark'})
+      const canvas=layer.querySelector('canvas')
+      await new Promise(requestAnimationFrame)
+      const ink=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(Boolean)
+      signal.abort()
+      await a
+      cursors.clear()
+      await b
+      const empty=!canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data.some(Boolean)
+      cursors.destroy()
+      return [ink,empty,layer.children.length,layer.style.pointerEvents]
+    })()`)
+    assert.deepEqual(result,[true,true,0,''])
+  },
   async overlay(page, url) {
     await page.go(url+'examples/starter/'); await page.until(text('#answer'))
     const log = await page.evaluate(`(async () => {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 (29 December 2026)
+
+- The public canvas uses one named pointer and an outline per actor. Carries move in a straight line. A fan highlights a single target.
+- The crawler visits pages sequentially. Remove `concurrency` and `perHost` from crawler options. A delay now applies between any two reads.
+- Depth-first traversal can revisit a link rejected earlier for being too deep.
+- The workflow and task queue retain their concurrency settings.
+
 ## 0.4.0 (22 December 2026)
 
 First version in its own repository.
